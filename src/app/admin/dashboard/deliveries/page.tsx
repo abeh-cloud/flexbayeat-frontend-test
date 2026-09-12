@@ -394,7 +394,7 @@ function AvailableRiders() {
     {
       key: 'status',
       label: 'Status',
-      render: () => <StatusBadge status="Available" />,
+      render: (r) => <StatusBadge status={r.status || 'ACTIVE'} />,
     },
   ];
 

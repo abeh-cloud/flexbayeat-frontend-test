@@ -1,8 +1,8 @@
 // src/features/Rider/components/RiderSidebar.tsx
 'use client';
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Package,
@@ -12,6 +12,9 @@ import {
   X,
   Bike,
 } from 'lucide-react';
+import { useRiderProfileQuery } from '../hooks/useRiderProfileQuery';
+import { useRiderMutation } from '../hooks/useRiderMutation';
+import { AvailabilityToggleModal } from './AvailabilityToggleModal';
 
 const NAV_ITEMS = [
   { label: 'Overview', href: '/rider/dashboard', icon: LayoutDashboard },
@@ -28,11 +31,35 @@ interface SidebarProps {
 
 export function RiderSidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { riderProfile } = useRiderProfileQuery();
+  const { toggleAvailability, isTogglingAvailability } = useRiderMutation();
+  const [showInactiveModal, setShowInactiveModal] = useState(false);
 
   const isActive = (href: string) =>
     href === '/rider/dashboard'
       ? pathname === '/rider/dashboard'
       : pathname.startsWith(href);
+
+  const isInactive = riderProfile?.status !== 'ACTIVE';
+
+  const handleNavClick = (href: string, e: React.MouseEvent) => {
+    // Only block Deliveries when inactive
+    if (isInactive && href === '/rider/dashboard/deliveries') {
+      e.preventDefault();
+      setShowInactiveModal(true);
+      return;
+    }
+    onClose();
+  };
+
+  const handleGoActive = () => {
+    toggleAvailability();
+    setShowInactiveModal(false);
+    onClose();
+    // Navigate to deliveries after toggle
+    router.push('/rider/dashboard/deliveries');
+  };
 
   return (
     <>
@@ -74,24 +101,32 @@ export function RiderSidebar({ isOpen, onClose }: SidebarProps) {
         <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
+            const isDeliveryBlocked = isInactive && item.href === '/rider/dashboard/deliveries';
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={onClose}
+                onClick={(e) => handleNavClick(item.href, e)}
                 className={`flex items-center gap-2.5 px-3 py-2 text-sm transition-all rounded-md ${
                   active
                     ? 'bg-amber-50 text-amber-700 font-medium'
-                    : 'text-zinc-500 hover:text-zinc-700 hover:bg-zinc-50 font-normal'
+                    : isDeliveryBlocked
+                      ? 'text-zinc-400 hover:text-zinc-500 hover:bg-zinc-50 font-normal cursor-default'
+                      : 'text-zinc-500 hover:text-zinc-700 hover:bg-zinc-50 font-normal'
                 }`}
               >
                 <item.icon
                   size={15}
                   className={`shrink-0 ${
-                    active ? 'text-amber-500' : 'text-zinc-400'
+                    active ? 'text-amber-500' : isDeliveryBlocked ? 'text-zinc-300' : 'text-zinc-400'
                   }`}
                 />
                 {item.label}
+                {isDeliveryBlocked && (
+                  <span className="ml-auto text-[9px] font-medium text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded-full shrink-0">
+                    Go active
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -104,6 +139,15 @@ export function RiderSidebar({ isOpen, onClose }: SidebarProps) {
           </p>
         </div>
       </aside>
+
+      {/* Inactive rider modal */}
+      <AvailabilityToggleModal
+        open={showInactiveModal}
+        onClose={() => setShowInactiveModal(false)}
+        onConfirm={handleGoActive}
+        currentStatus={riderProfile?.status ?? 'INACTIVE'}
+        isPending={isTogglingAvailability}
+      />
     </>
   );
 }

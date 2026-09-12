@@ -1,18 +1,32 @@
 // src/app/(main)/buyer/account/orders/page.tsx
 'use client';
 import Link from 'next/link';
-import Image from 'next/image';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag, Store, ChevronRight } from 'lucide-react';
 import { useOrdersQuery } from '@/features/Buyer/hooks/useOrdersQuery';
-import { getStatusConfig } from '@/features/Buyer/utils/orderStatus';
+import { format } from 'date-fns';
+
+// ── Status helpers ───────────────────────────────────────────────────────────
+
+const STATUS_META: Record<string, { label: string; dot: string }> = {
+  PENDING: { label: 'Pending', dot: 'bg-amber-400' },
+  RIDER_ASSIGNED: { label: 'Rider assigned', dot: 'bg-blue-400' },
+  ACCEPTED: { label: 'Accepted', dot: 'bg-blue-400' },
+  PREPARING: { label: 'Preparing', dot: 'bg-blue-500' },
+  READY_FOR_PICKUP: { label: 'Ready for pickup', dot: 'bg-emerald-400' },
+  READY: { label: 'Ready', dot: 'bg-emerald-400' },
+  OUT_FOR_DELIVERY: { label: 'Out for delivery', dot: 'bg-emerald-500' },
+  DELIVERED: { label: 'Delivered', dot: 'bg-emerald-600' },
+  REJECTED: { label: 'Rejected', dot: 'bg-red-400' },
+  CANCELLED: { label: 'Cancelled', dot: 'bg-red-400' },
+};
+
+function statusMeta(status: string | undefined) {
+  return STATUS_META[status ?? ''] ?? { label: status ?? '—', dot: 'bg-zinc-300' };
+}
 
 function formatPrice(value: string): string {
   const n = Number(value);
-  return Number.isFinite(n) ? n.toLocaleString() : value;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return Number.isFinite(n) ? n.toLocaleString('fr-FR') : value;
 }
 
 const BuyerOrdersPage = () => {
@@ -20,9 +34,9 @@ const BuyerOrdersPage = () => {
 
   if (isLoadingOrders) {
     return (
-      <div className="max-w-3xl mx-auto px-4 lg:px-8 py-8 space-y-3">
+      <div className="max-w-3xl mx-auto px-4 py-8 space-y-2">
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="h-24 bg-neutral-100 animate-pulse rounded-[2px]" />
+          <div key={i} className="h-24 bg-zinc-100 animate-pulse" />
         ))}
       </div>
     );
@@ -30,11 +44,11 @@ const BuyerOrdersPage = () => {
 
   if (isErrorOrders) {
     return (
-      <div className="max-w-3xl mx-auto px-4 lg:px-8 py-16 text-center">
-        <p className="text-sm text-neutral-500">Couldn&apos;t load your orders right now.</p>
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
+        <p className="text-sm text-zinc-500">Couldn&apos;t load your orders right now.</p>
         <button
           onClick={() => refetchOrders()}
-          className="mt-3 px-4 py-2 text-sm font-semibold border border-neutral-300 rounded-[2px] text-neutral-700 hover:border-neutral-500 transition-colors"
+          className="mt-3 px-4 py-2 text-sm font-semibold border border-zinc-300 text-zinc-700 hover:border-zinc-500 transition-colors"
         >
           Retry
         </button>
@@ -45,57 +59,83 @@ const BuyerOrdersPage = () => {
   if (!hasOrders) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-        <ShoppingBag size={32} className="text-neutral-300" />
-        <p className="mt-3 text-sm text-neutral-500">No orders yet. Start shopping to see your orders here!</p>
+        <ShoppingBag size={32} className="text-zinc-300" />
+        <p className="mt-3 text-sm text-zinc-500">No orders yet — start shopping to see them here.</p>
         <Link
           href="/restaurants"
-          className="mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm font-bold uppercase tracking-wide bg-neutral-950 text-white rounded-[2px] hover:bg-neutral-800 transition-colors"
+          className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 hover:text-amber-700"
         >
           Browse restaurants
+          <ChevronRight size={12} />
         </Link>
       </div>
     );
   }
 
   return (
-    <main className="max-w-4xl mx-auto  lg:px-8 py-8">
-      <h1 className="text-2xl font-black tracking-tight text-neutral-950">Your Orders</h1>
+    <div className="max-w-7xl mx-auto py-8">
+      <h1 className="text-base font-semibold text-zinc-900 mb-5">Your Orders</h1>
 
-      <div className="mt-6 space-y-3">
+      <div className="space-y-2">
         {orders.map((order) => {
-          const status = getStatusConfig(order.status);
-          const itemsSummary = order.orderItems.map((i) => i.menuItemName).join(', ');
+          const meta = statusMeta(order.status);
+          const itemsSummary = order.orderItems
+            ? order.orderItems.map((i) => i.menuItemName).slice(0, 2).join(', ') +
+              (order.orderItems.length > 2 ? ` +${order.orderItems.length - 2} more` : '')
+            : '—';
 
           return (
             <Link
               key={order.id}
               href={`/buyer/account/orders/${order.id}`}
-              className="flex gap-3 border border-neutral-200 rounded-[2px] bg-white p-3 hover:border-neutral-400 transition-colors"
+              className="block bg-white border border-zinc-200/70 hover:border-zinc-300 transition-colors"
             >
-              <div className="relative h-14 w-14 shrink-0 bg-neutral-100 rounded-[2px] overflow-hidden">
-                {order.vendorProfile.logoUrl ? (
-                  <Image src={order.vendorProfile.logoUrl} alt={order.vendorProfile.businessName} fill className="object-cover" />
-                ) : null}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-bold text-neutral-950 truncate">{order.vendorProfile.businessName}</h3>
-                  <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wide border rounded-[2px] px-2 py-0.5 ${status.className}`}>
-                    {status.label}
-                  </span>
+              <div className="px-4 py-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {/* Vendor logo or placeholder */}
+                    {order.vendorProfile?.logoUrl ? (
+                      <img
+                        src={order.vendorProfile.logoUrl}
+                        alt={order.vendorProfile.businessName}
+                        className="w-9 h-9 rounded-[3px] object-cover shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
+                        <Store size={15} className="text-amber-500" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-800 truncate">
+                        {order.vendorProfile?.businessName ?? 'Restaurant'}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 truncate">{itemsSummary}</p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-semibold text-zinc-800 tabular-nums">
+                      {formatPrice(order.total)} XAF
+                    </p>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      {format(new Date(order.createdAt), 'MMM d')}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs text-neutral-500 mt-0.5 truncate">{itemsSummary}</p>
-                <div className="flex items-center justify-between mt-2">
-                  <span className="text-[11px] text-neutral-400">{formatDate(order.createdAt)}</span>
-                  <span className="text-sm font-black text-neutral-950">{formatPrice(order.total)} CFA</span>
+                <div className="flex items-center justify-between mt-2.5 pt-2.5 border-t border-zinc-100">
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-block w-1.5 h-1.5 rounded-full ${meta.dot} shrink-0`} />
+                    <span className="text-[11px] font-medium text-zinc-500">{meta.label}</span>
+                    <span className="text-[11px] text-zinc-300">·</span>
+                    <span className="text-[11px] text-zinc-400">#{order.orderNumber?.slice(-6).toUpperCase()}</span>
+                  </div>
+                  <ChevronRight size={13} className="text-zinc-300" />
                 </div>
               </div>
             </Link>
           );
         })}
       </div>
-    </main>
+    </div>
   );
 };
 

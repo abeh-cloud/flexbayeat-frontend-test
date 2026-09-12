@@ -127,6 +127,8 @@ export function StatusBadge({
     APPROVED: 'bg-emerald-50 text-emerald-700',
     REJECTED: 'bg-red-50 text-red-700',
     SUSPENDED: 'bg-orange-50 text-orange-700',
+    ACTIVE: 'bg-emerald-50 text-emerald-700',
+    INACTIVE: 'bg-zinc-100 text-zinc-500',
     ASSIGNED: 'bg-blue-50 text-blue-700',
     PICKED_UP: 'bg-violet-50 text-violet-700',
     OUT_FOR_DELIVERY: 'bg-indigo-50 text-indigo-700',

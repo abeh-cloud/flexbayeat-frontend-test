@@ -61,6 +61,7 @@ export const API_ROUTES = {
     earningsSummary: "/rider/earnings/summary",
     payouts: "/rider/payouts",
     requestPayout: "/rider/payouts/request",
+    demandHeatmap: "/rider/demand-heatmap",
   },
 
   // Add to src/lib/endpoints.ts (inside API_ROUTES)
@@ -90,6 +91,11 @@ export const API_ROUTES = {
     manualAssign: (id: string) => `/rider/admin/deliveries/${id}/manual-assign`,
     autoAssign: (id: string) => `/rider/admin/deliveries/${id}/auto-assign`,
     availableRiders: "/rider/admin/available-riders",
+  },
+
+  search: {
+    global: '/search',
+    autocomplete: '/search/autocomplete',
   },
 
   // buyerAddresses: {

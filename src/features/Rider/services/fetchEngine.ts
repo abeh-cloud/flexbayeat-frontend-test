@@ -1,6 +1,7 @@
 // src/features/Rider/services/fetchEngine.ts
 import { api } from '@/lib/api';
 import { API_ROUTES } from '@/lib/endpoints';
+const dev = process.env.NODE_ENV === 'development';
 import type {
   RiderProfile,
   RiderProfilePayload,
@@ -19,7 +20,20 @@ import type {
   Payout,
   RequestPayoutPayload,
   ReportIssuePayload,
+  HeatmapCell,
 } from '../types';
+
+// ── Multipart helper ────────────────────────────────────────────────────────
+/** Wraps payload in FormData when it contains a File, otherwise returns as-is. */
+function toFormData<T extends object>(payload: T): T | FormData {
+  const hasFile = Object.values(payload).some((v) => v instanceof File);
+  if (!hasFile) return payload;
+  const fd = new FormData();
+  for (const [key, val] of Object.entries(payload)) {
+    if (val != null) fd.append(key, val instanceof File ? val : String(val));
+  }
+  return fd as unknown as T;
+}
 
 export const riderFetchEngine = {
   // ── Profile ───────────────────────────────────────────────────────────────
@@ -96,24 +110,26 @@ export const riderFetchEngine = {
     return res.data;
   },
 
+  // ── Confirm Pickup ─────────────────────────────────────────────────
   confirmPickup: async (
     id: string,
     payload: ConfirmPickupDto,
   ): Promise<DeliveryActionResponse> => {
     const res = await api.post(
       API_ROUTES.rider.confirmPickup(id),
-      payload,
+      toFormData(payload),
     );
     return res.data;
   },
 
+  // ── Confirm Delivery ───────────────────────────────────────────────
   confirmDelivery: async (
     id: string,
     payload: ConfirmDeliveryDto,
   ): Promise<DeliveryActionResponse> => {
     const res = await api.post(
       API_ROUTES.rider.confirmDelivery(id),
-      payload,
+      toFormData(payload),
     );
     return res.data;
   },
@@ -121,12 +137,16 @@ export const riderFetchEngine = {
   // ── Earnings ────────────────────────────────────────────────────────────────
   getEarningsHistory: async (): Promise<EarningsEntry[]> => {
     const res = await api.get(API_ROUTES.rider.earningsHistory);
-    return Array.isArray(res.data) ? res.data : [];
+    // API returns { earnings: [], total, page, limit, totalPages, summary }
+    const data = res.data as { earnings?: EarningsEntry[] };
+    return Array.isArray(data?.earnings) ? data.earnings : [];
   },
 
   getEarningsSummary: async (): Promise<EarningsSummary | null> => {
     const res = await api.get(API_ROUTES.rider.earningsSummary);
-    return res.data ?? null;
+    // API returns { summary: { totalEarnings, availableBalance, ... } }
+    const data = res.data as { summary?: EarningsSummary };
+    return data?.summary ?? null;
   },
 
   // ── Payouts ─────────────────────────────────────────────────────────────────
@@ -147,5 +167,28 @@ export const riderFetchEngine = {
   ): Promise<{ success: boolean }> => {
     const res = await api.post(API_ROUTES.rider.reportIssue(id), payload);
     return res.data;
+  },
+
+  // ── Demand Heatmap ────────────────────────────────────────────────────────
+  getDemandHeatmap: async (params: {
+    latitude: number;
+    longitude: number;
+    radiusKm?: number;
+    gridResolution?: number;
+  }): Promise<HeatmapCell[]> => {
+    const res = await api.get<HeatmapCell[]>(
+      API_ROUTES.rider.demandHeatmap,
+      { params },
+    );
+    if (dev) console.log('[DemandHeatmap] raw response:', JSON.stringify(res.data, null, 2));
+    if (!res.data) return [];
+    const raw = Array.isArray(res.data) ? res.data : [res.data];
+    // Normalise: API returns latitude/longitude, orderCount, level, radiusMeters
+    return raw.map((c: any) => ({
+      lat: Number(c.latitude ?? c.lat ?? 0),
+      lng: Number(c.longitude ?? c.lng ?? 0),
+      count: Number(c.orderCount ?? c.count ?? 0),
+      demandLevel: Number(c.level ?? c.demandLevel ?? 1) as 1|2|3|4,
+    })).filter((c) => isFinite(c.lat) && isFinite(c.lng));
   },
 };

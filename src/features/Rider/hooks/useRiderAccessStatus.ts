@@ -8,6 +8,7 @@ export type RiderAccessState =
   | 'no_profile'
   | 'pending'
   | 'active'
+  | 'inactive'
   | 'rejected';
 
 export function useRiderAccessStatus() {
@@ -28,6 +29,9 @@ export function useRiderAccessStatus() {
       case 'APPROVED':
       case 'ACTIVE':
         state = 'active';
+        break;
+      case 'INACTIVE':
+        state = 'inactive';
         break;
       case 'REJECTED':
       case 'SUSPENDED':

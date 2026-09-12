@@ -1,22 +1,29 @@
 // src/app/rider/dashboard/deliveries/page.tsx
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
-  Package,
   Store,
-  MapPin,
+  PowerOff,
   Check,
   X,
-  Navigation,
+  Camera,
+  Navigation2,
   AlertCircle,
   Bike,
   Flag,
+  Phone,
+  User,
+  Package,
 } from 'lucide-react';
 import {
   useAvailableDeliveriesQuery,
   useAssignedDeliveriesQuery,
 } from '@/features/Rider/hooks/useRiderDeliveriesQuery';
+import { useRiderProfileQuery } from '@/features/Rider/hooks/useRiderProfileQuery';
 import { useRiderMutation } from '@/features/Rider/hooks/useRiderMutation';
+import { useRiderLocation } from '@/features/Rider/hooks/useRiderLocation';
+import { AvailabilityToggleModal } from '@/features/Rider/components/AvailabilityToggleModal';
+import { PickupModal } from '@/features/Rider/components/PickupModal';
 import {
   formatXAF,
   deliveryEarnings,
@@ -29,86 +36,156 @@ import {
   RiderPageHeader,
   RiderBadge,
   RiderBtn,
-  RiderModal,
-  RiderSlideOver,
+  RiderBottomSheet,
   RiderCardSkeleton,
-  RiderDropdownActions,
 } from '@/features/Rider/components/RiderUI';
+
+// ── Constants ───────────────────────────────────────────────────────────────
 
 const STATUS_LABELS: Record<DeliveryStatus, string> = {
   PENDING: 'Pending',
-  READY_FOR_PICKUP: 'Ready for pickup',
   ASSIGNED: 'Assigned',
-  EN_ROUTE_TO_VENDOR: 'Going to vendor',
-  ARRIVED_AT_VENDOR: 'At vendor',
   PICKED_UP: 'Picked up',
   OUT_FOR_DELIVERY: 'Out for delivery',
-  EN_ROUTE_TO_BUYER: 'On the way',
-  ARRIVED_AT_BUYER: 'Arrived',
   DELIVERED: 'Delivered',
   FAILED: 'Failed',
   RETURNED: 'Returned',
-  CANCELLED: 'Cancelled',
 };
 
-const STATUS_FLOW: DeliveryStatus[] = [
+/** Statuses that count as "active" — rider is mid-delivery. */
+const ACTIVE_DELIVERY_STATUSES: DeliveryStatus[] = [
   'ASSIGNED',
-  'EN_ROUTE_TO_VENDOR',
-  'ARRIVED_AT_VENDOR',
   'PICKED_UP',
-  'EN_ROUTE_TO_BUYER',
-  'ARRIVED_AT_BUYER',
-  'DELIVERED',
+  'OUT_FOR_DELIVERY',
 ];
 
-type Tab = 'available' | 'active';
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function deliveryBuyerName(delivery: DeliveryTask | null): string {
+  const bp = delivery?.order?.buyerProfile ?? delivery?.buyerProfile;
+  if (!bp?.user) return 'Buyer';
+  const { firstName, lastName } = bp.user;
+  return [firstName, lastName].filter(Boolean).join(' ') || 'Buyer';
+}
+
+function deliveryDistance(delivery: DeliveryTask | null): string {
+  const d = delivery?.distanceKm;
+  if (!d) return '—';
+  const km = parseFloat(d);
+  return isNaN(km) ? d : `${km.toFixed(1)} km`;
+}
+
+function deliveryPickupAddr(delivery: DeliveryTask | null): string {
+  const vp = delivery?.order?.vendorProfile ?? delivery?.vendorProfile ?? delivery?.vendor;
+  if (!vp) return '—';
+  const parts = [vp.addressLine1, vp.city].filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : '—';
+}
+
+function deliveryPickupPhone(delivery: DeliveryTask | null): string | null {
+  return delivery?.order?.vendorProfile?.phone ?? delivery?.vendorProfile?.phone ?? null;
+}
+
+function deliveryBuyerPhone(delivery: DeliveryTask | null): string | null {
+  return delivery?.order?.buyerProfile?.user?.phone ?? null;
+}
+
+// ── Main page ───────────────────────────────────────────────────────────────
 
 export default function DeliveriesPage() {
-  const [tab, setTab] = useState<Tab>('available');
+  const { riderProfile } = useRiderProfileQuery();
+  const { toggleAvailability, isTogglingAvailability } = useRiderMutation();
+  const [showInactiveModal, setShowInactiveModal] = useState(false);
+
+  const isInactive = riderProfile?.status !== 'ACTIVE';
+  const disabled = isInactive;
 
   return (
     <div>
-      <RiderBreadcrumbs crumbs={[{ label: 'Dashboard', href: '/rider/dashboard' }, { label: 'Deliveries' }]} />
+      <RiderBreadcrumbs
+        crumbs={[
+          { label: 'Dashboard', href: '/rider/dashboard' },
+          { label: 'Deliveries' },
+        ]}
+      />
       <RiderPageHeader title="Deliveries" />
 
-      {/* Tab bar — compact segmented control */}
-      <div className="flex gap-1 bg-zinc-100 rounded-[3px] p-0.5 w-fit mb-5">
-        {(['available', 'active'] as Tab[]).map((t) => (
+      {/* Inactive banner */}
+      {isInactive && (
+        <div className="bg-zinc-100 border border-zinc-200 px-4 py-2.5 mb-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <PowerOff size={13} className="text-zinc-500 shrink-0" />
+            <p className="text-xs text-zinc-600">
+              You are inactive. Go active to accept delivery tasks.
+            </p>
+          </div>
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-1.5 text-xs font-medium rounded-[2px] transition-all ${
-              tab === t
-                ? 'bg-white text-zinc-800 shadow-sm'
-                : 'text-zinc-500 hover:text-zinc-700'
-            }`}
+            onClick={() => setShowInactiveModal(true)}
+            className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 whitespace-nowrap shrink-0"
           >
-            {t.charAt(0).toUpperCase() + t.slice(1)}
+            Go Active
           </button>
-        ))}
+        </div>
+      )}
+
+      <div className="space-y-5">
+        <ActiveSection disabled={disabled} />
       </div>
 
-      {tab === 'available' ? <AvailableDeliveries /> : <ActiveDeliveries />}
+      {/* Inactive rider modal */}
+      <AvailabilityToggleModal
+        open={showInactiveModal}
+        onClose={() => setShowInactiveModal(false)}
+        onConfirm={() => {
+          toggleAvailability();
+          setShowInactiveModal(false);
+        }}
+        currentStatus={riderProfile?.status ?? 'INACTIVE'}
+        isPending={isTogglingAvailability}
+      />
     </div>
   );
 }
 
-// ── Available ────────────────────────────────────────────────────────────────
-function AvailableDeliveries() {
-  const { data: deliveries, isLoading, isError, refetch } =
-    useAvailableDeliveriesQuery();
-  const [selectedDelivery, setSelectedDelivery] = useState<DeliveryTask | null>(null);
+// ── Active section ──────────────────────────────────────────────────────────
 
+function ActiveSection({ disabled }: { disabled: boolean }) {
+  const { data: assignedDeliveries, isLoading, isError, refetch } =
+    useAssignedDeliveriesQuery();
+  const { data: availableDeliveries } = useAvailableDeliveriesQuery();
+  const { confirmPickupAsync, isConfirmingPickup } = useRiderMutation();
+  const { lastPosition } = useRiderLocation();
+
+  const [pickupModal, setPickupModal] = useState<DeliveryTask | null>(null);
+  const [deliverySheet, setDeliverySheet] = useState<DeliveryTask | null>(null);
+
+  // Find the active delivery (if any)
+  const activeDelivery = (assignedDeliveries ?? []).find(
+    (d) => d.status && ACTIVE_DELIVERY_STATUSES.includes(d.status),
+  );
+
+  const hasActive = activeDelivery != null;
+
+  const handlePickupConfirm = (data: { note?: string; photo?: File }) => {
+    if (!pickupModal?.id) return;
+    confirmPickupAsync({
+      id: pickupModal.id,
+      payload: { note: data.note, photo: data.photo },
+    });
+    setPickupModal(null);
+  };
+
+  // Loading
   if (isLoading) {
     return (
       <div className="space-y-2.5">
-        <RiderCardSkeleton />
         <RiderCardSkeleton />
         <RiderCardSkeleton />
       </div>
     );
   }
 
+  // Error
   if (isError) {
     return (
       <div className="bg-white border border-zinc-200/70 px-6 py-10 text-center">
@@ -116,14 +193,343 @@ function AvailableDeliveries() {
         <p className="text-sm font-medium text-zinc-700 mt-3">
           Could not load deliveries
         </p>
-        <RiderBtn variant="secondary" size="sm" onClick={() => refetch()} className="mt-3">
+        <RiderBtn
+          variant="secondary"
+          size="sm"
+          onClick={() => refetch()}
+          className="mt-3"
+        >
           Try again
         </RiderBtn>
       </div>
     );
   }
 
-  if (!deliveries || deliveries.length === 0) {
+  return (
+    <>
+      {/* Active delivery hero card */}
+      {activeDelivery && (
+        <ActiveHeroCard
+          delivery={activeDelivery}
+          onOpenPickup={() => {
+            setPickupModal(activeDelivery);
+          }}
+          onOpenDelivery={() => {
+            setDeliverySheet(activeDelivery);
+          }}
+        />
+      )}
+
+      {/* Available deliveries (only when no active delivery) */}
+      {!hasActive && (
+        <AvailableList
+          deliveries={availableDeliveries ?? []}
+          disabled={disabled}
+        />
+      )}
+
+      {/* Inactive/blocked banner when active and available exist */}
+      {hasActive && (availableDeliveries ?? []).length > 0 && (
+        <div className="bg-zinc-50 border border-zinc-200 px-3 py-2 flex items-center gap-2">
+          <Bike size={13} className="text-zinc-400 shrink-0" />
+          <p className="text-xs text-zinc-500">
+            Complete your active delivery to accept new tasks.
+          </p>
+        </div>
+      )}
+
+      {/* Pickup modal */}
+      <PickupModal
+        open={!!pickupModal}
+        delivery={pickupModal}
+        onConfirm={handlePickupConfirm}
+        isPending={isConfirmingPickup}
+        onClose={() => setPickupModal(null)}
+      />
+
+      {/* Delivery confirmation bottom sheet */}
+      {deliverySheet && (
+        <DeliveryConfirmSheet
+          delivery={deliverySheet}
+          onClose={() => setDeliverySheet(null)}
+          lastPosition={lastPosition}
+        />
+      )}
+    </>
+  );
+}
+
+// ── Active delivery hero card ───────────────────────────────────────────────
+
+function ActiveHeroCard({
+  delivery,
+  onOpenPickup,
+  onOpenDelivery,
+}: {
+  delivery: DeliveryTask;
+  onOpenPickup: () => void;
+  onOpenDelivery: () => void;
+}) {
+  const { reportIssueAsync, isReportingIssue } =
+    useRiderMutation();
+  const [issueModal, setIssueModal] = useState(false);
+  const [issueText, setIssueText] = useState('');
+
+  const isPickupStage = delivery.status === 'ASSIGNED';
+  const isDeliveryStage =
+    delivery.status === 'PICKED_UP' || delivery.status === 'OUT_FOR_DELIVERY';
+  const isDelivered = delivery.status === 'DELIVERED';
+
+  const vendorName = deliveryVendorName(delivery);
+  const destAddr = deliveryDestAddr(delivery);
+  const pickupAddr = deliveryPickupAddr(delivery);
+  const earnings = deliveryEarnings(delivery);
+  const distance = deliveryDistance(delivery);
+  const buyerName = deliveryBuyerName(delivery);
+  const vendorPhone = deliveryPickupPhone(delivery);
+  const buyerPhone = deliveryBuyerPhone(delivery);
+
+  const orderRef = (
+    delivery.order?.orderNumber ??
+    delivery.orderNumber ??
+    delivery.orderId ??
+    ''
+  )
+    .slice(-8)
+    .toUpperCase() || '—';
+
+  const items = delivery.order?.orderItems ?? delivery.orderItems ?? [];
+
+  return (
+    <div className="bg-white border border-zinc-200/70">
+      {/* Header row — order ref + status + payout */}
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between border-b border-zinc-100">
+        <div className="flex items-center gap-2.5">
+          <p className="text-xs font-medium text-zinc-500">
+            #{orderRef}
+          </p>
+          <RiderBadge
+            variant={
+              isPickupStage
+                ? 'warning'
+                : isDeliveryStage
+                ? 'info'
+                : isDelivered
+                ? 'success'
+                : 'default'
+            }
+          >
+            {STATUS_LABELS[delivery.status!] ?? delivery.status}
+          </RiderBadge>
+        </div>
+        <p className="text-sm font-semibold text-emerald-600 tabular-nums">
+          +{formatXAF(earnings)}
+        </p>
+      </div>
+
+      <div className="p-4 space-y-4">
+        {/* Pickup stage info */}
+        {isPickupStage && (
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
+              <Store size={14} className="text-amber-500" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-zinc-800">{vendorName}</p>
+              <p className="text-xs text-zinc-500 mt-0.5">{pickupAddr}</p>
+              <div className="flex items-center gap-2.5 mt-1.5 text-xs text-zinc-400">
+                {distance !== '—' && <span>{distance}</span>}
+                <span>{items.length} item{items.length !== 1 ? 's' : ''}</span>
+              </div>
+              {vendorPhone && (
+                <a
+                  href={`tel:${vendorPhone}`}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 hover:text-amber-700 mt-1.5"
+                >
+                  <Phone size={10} />
+                  {vendorPhone}
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Delivery stage info */}
+        {isDeliveryStage && (
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 bg-emerald-50 rounded-[3px] flex items-center justify-center shrink-0">
+              <User size={14} className="text-emerald-500" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-zinc-800">{buyerName}</p>
+              <p className="text-xs text-zinc-500 mt-0.5">{destAddr}</p>
+              <div className="flex items-center gap-2.5 mt-1.5 text-xs text-zinc-400">
+                {distance !== '—' && <span>{distance}</span>}
+              </div>
+              {buyerPhone && (
+                <a
+                  href={`tel:${buyerPhone}`}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-700 mt-1.5"
+                >
+                  <Phone size={10} />
+                  {buyerPhone}
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Items summary */}
+        {items.length > 0 && (
+          <div className="border-t border-zinc-100 pt-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
+              Items
+            </p>
+            <div className="space-y-1">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between text-sm"
+                >
+                  <span className="text-zinc-700 truncate">
+                    {item.quantity && (
+                      <span className="text-zinc-400 mr-1">×{item.quantity}</span>
+                    )}
+                    {item.menuItemName ?? 'Item'}
+                  </span>
+                  {item.totalPrice && (
+                    <span className="text-zinc-500 font-medium tabular-nums shrink-0 ml-2">
+                      {formatXAF(item.totalPrice)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Special instructions */}
+        {(delivery.order?.specialInstructions ?? delivery.specialInstructions) && (
+          <div className="bg-zinc-50 border border-zinc-100 rounded-[3px] px-3 py-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-0.5">
+              Note
+            </p>
+            <p className="text-sm text-zinc-700">
+              {delivery.order?.specialInstructions ?? delivery.specialInstructions}
+            </p>
+          </div>
+        )}
+
+        {/* Actions */}
+        {!isDelivered && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1 border-t border-zinc-100">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2">
+              {isPickupStage && (
+                <RiderBtn
+                  variant="primary"
+                  icon={Navigation2}
+                  onClick={onOpenPickup}
+                >
+                  Confirm pickup
+                </RiderBtn>
+              )}
+              {isDeliveryStage && (
+                <RiderBtn
+                  variant="success"
+                  icon={Check}
+                  onClick={onOpenDelivery}
+                >
+                  Confirm delivery
+                </RiderBtn>
+              )}
+              <RiderBtn
+                variant="ghost"
+                icon={Flag}
+                onClick={() => setIssueModal(true)}
+              >
+                Report
+              </RiderBtn>
+            </div>
+            <p className="text-xs font-semibold text-emerald-600 tabular-nums sm:text-right">
+              +{formatXAF(earnings)}
+            </p>
+          </div>
+        )}
+
+        {/* Delivered state */}
+        {isDelivered && (
+          <div className="flex items-center gap-2 text-emerald-600 text-sm font-medium border-t border-zinc-100 pt-3">
+            <Check size={14} />
+            <span>Delivered &middot; +{formatXAF(earnings)}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Issue modal */}
+      <RiderBottomSheet
+        open={issueModal}
+        onClose={() => setIssueModal(false)}
+        title="Report Issue"
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-zinc-600">
+            Describe the issue with this delivery
+          </p>
+          <textarea
+            value={issueText}
+            onChange={(e) => setIssueText(e.target.value)}
+            placeholder="Wrong address, missing items, etc."
+            rows={3}
+            className="w-full px-3 py-2 text-sm border border-zinc-200 rounded-[3px] focus:outline-none focus:border-amber-500 transition-colors resize-none text-zinc-800 placeholder:text-zinc-400"
+          />
+          <div className="flex items-center gap-2">
+            <RiderBtn
+              variant="danger"
+              className="flex-1 justify-center"
+              icon={Flag}
+              disabled={!issueText.trim()}
+              loading={isReportingIssue}
+              onClick={() => {
+                if (!delivery.id || !issueText.trim()) return;
+                reportIssueAsync({
+                  id: delivery.id,
+                  payload: {
+                    issueType: 'OTHER',
+                    description: issueText.trim(),
+                  },
+                });
+                setIssueText('');
+                setIssueModal(false);
+              }}
+            >
+              Submit report
+            </RiderBtn>
+            <RiderBtn
+              variant="ghost"
+              onClick={() => setIssueModal(false)}
+            >
+              Cancel
+            </RiderBtn>
+          </div>
+        </div>
+      </RiderBottomSheet>
+    </div>
+  );
+}
+
+// ── Available deliveries list ───────────────────────────────────────────────
+
+function AvailableList({
+  deliveries,
+  disabled,
+}: {
+  deliveries: DeliveryTask[];
+  disabled?: boolean;
+}) {
+  const { acceptDelivery, declineDelivery, isAcceptingDelivery } =
+    useRiderMutation();
+
+  if (deliveries.length === 0) {
     return (
       <div className="bg-white border border-zinc-200/70 px-6 py-12 text-center">
         <Package size={26} className="mx-auto text-zinc-300" />
@@ -138,691 +544,265 @@ function AvailableDeliveries() {
   }
 
   return (
-    <>
-      <div className="text-[11px] font-medium text-zinc-500 mb-3">
+    <div>
+      <p className="text-[11px] font-medium text-zinc-500 mb-2.5">
         {deliveries.length} task{deliveries.length !== 1 ? 's' : ''} nearby
-      </div>
-      <div className="space-y-1.5">
-        {deliveries.map((del) => (
-          <AvailableCard
-            key={del.id}
-            delivery={del}
-            onOpen={() => setSelectedDelivery(del)}
-          />
-        ))}
-      </div>
-
-      {/* Detail modal */}
-      <AvailableDetailModal
-        delivery={selectedDelivery}
-        onClose={() => setSelectedDelivery(null)}
-      />
-    </>
-  );
-}
-
-function AvailableCard({
-  delivery,
-  onOpen,
-}: {
-  delivery: DeliveryTask;
-  onOpen: () => void;
-}) {
-  const { acceptDelivery, declineDelivery, isAcceptingDelivery } = useRiderMutation();
-
-  const vendorName = deliveryVendorName(delivery);
-  const earnings = deliveryEarnings(delivery);
-
-  return (
-    <div className="bg-white border border-zinc-200/70 hover:border-zinc-300 transition-colors px-4 py-3">
-      <div className="flex items-center justify-between gap-4">
-        {/* Left: info */}
-        <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
-              <Store size={13} className="text-amber-500" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-zinc-800 truncate leading-snug">
-                {vendorName}
-              </p>
-              {delivery.estimatedDistanceKm != null && (
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  {delivery.estimatedDistanceKm.toFixed(1)} km
-                </p>
-              )}
-              <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
-                {deliveryDestAddr(delivery)}
-              </p>
-            </div>
-          </div>
-        </button>
-
-        {/* Price */}
-        <span className="text-sm font-semibold text-emerald-600 shrink-0 tabular-nums">
-          {formatXAF(earnings)}
-        </span>
-
-        {/* Actions — compact on desktop */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <RiderBtn
-            variant="primary"
-            size="sm"
-            icon={Check}
-            onClick={() => acceptDelivery({ deliveryId: delivery.id! })}
-            loading={isAcceptingDelivery}
-          >
-            Accept
-          </RiderBtn>
-          <RiderBtn
-            variant="ghost"
-            size="sm"
-            icon={X}
-            onClick={() => declineDelivery({ id: delivery.id!, payload: { deliveryId: delivery.id!, reason: 'Not available' } })}
-          >
-            Pass
-          </RiderBtn>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Available detail modal ───────────────────────────────────────────────────
-function AvailableDetailModal({
-  delivery,
-  onClose,
-}: {
-  delivery: DeliveryTask | null;
-  onClose: () => void;
-}) {
-  const { acceptDelivery, declineDelivery, isAcceptingDelivery } = useRiderMutation();
-
-  if (!delivery) return null;
-
-  const vendorName = deliveryVendorName(delivery);
-  const earnings = deliveryEarnings(delivery);
-  const destAddr = deliveryDestAddr(delivery);
-  const vendorAddr =
-    delivery.vendor?.address ??
-    (delivery.vendorProfile?.addressLine1
-      ? `${delivery.vendorProfile.addressLine1}${
-          delivery.vendorProfile.city ? `, ${delivery.vendorProfile.city}` : ''
-        }`
-      : null);
-
-  return (
-    <RiderModal open={!!delivery} onClose={onClose} title={vendorName}>
-      <div className="space-y-4">
-        {/* Destination */}
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
-            Delivery to
-          </p>
-          <div className="flex items-start gap-2">
-            <MapPin size={13} className="text-emerald-500 mt-0.5 shrink-0" />
-            <p className="text-sm text-zinc-700">{destAddr || '—'}</p>
-          </div>
-        </div>
-
-        {/* Vendor address */}
-        {vendorAddr && (
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
-              Pickup from
-            </p>
-            <div className="flex items-start gap-2">
-              <Store size={13} className="text-amber-500 mt-0.5 shrink-0" />
-              <p className="text-sm text-zinc-700">{vendorAddr}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Items */}
-        {delivery.orderItems && delivery.orderItems.length > 0 && (
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
-              Items ({delivery.orderItems.length})
-            </p>
-            <div className="space-y-1">
-              {delivery.orderItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between text-sm"
-                >
-                  <span className="text-zinc-700">
-                    {item.quantity && (
-                      <span className="text-zinc-400 mr-1">×{item.quantity}</span>
-                    )}
-                    {item.menuItemName ?? 'Item'}
-                  </span>
-                  {item.totalPrice && (
-                    <span className="text-zinc-600 font-medium tabular-nums">
-                      {formatXAF(item.totalPrice)}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Distance + earnings */}
-        <div className="bg-amber-50 border border-amber-100 px-4 py-3 space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-amber-600">Earnings</span>
-            <span className="text-base font-bold text-amber-800">{formatXAF(earnings)}</span>
-          </div>
-          {delivery.estimatedDistanceKm != null && (
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-amber-500">Distance</span>
-              <span className="text-xs font-medium text-amber-600">
-                {delivery.estimatedDistanceKm.toFixed(1)} km
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-2 pt-1">
-          <RiderBtn
-            variant="primary"
-            icon={Check}
-            onClick={() => {
-              acceptDelivery({ deliveryId: delivery.id! });
-              onClose();
-            }}
-            loading={isAcceptingDelivery}
-            className="flex-1 justify-center"
-          >
-            Accept
-          </RiderBtn>
-          <RiderBtn
-            variant="secondary"
-            icon={X}
-            onClick={() => {
-              declineDelivery({ id: delivery.id!, payload: { reason: 'Not interested', deliveryId: delivery.id } });
-              onClose();
-            }}
-            className="flex-1 justify-center"
-          >
-            Pass
-          </RiderBtn>
-        </div>
-      </div>
-    </RiderModal>
-  );
-}
-
-// ── Active ───────────────────────────────────────────────────────────────────
-function ActiveDeliveries() {
-  const { data: deliveries, isLoading, isError, refetch } =
-    useAssignedDeliveriesQuery();
-  const [selectedDelivery, setSelectedDelivery] = useState<DeliveryTask | null>(null);
-  const [confirmModal, setConfirmModal] = useState<DeliveryTask | null>(null);
-
-  if (isLoading) {
-    return (
-      <div className="space-y-2.5">
-        <RiderCardSkeleton />
-        <RiderCardSkeleton />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="bg-white border border-zinc-200/70 px-6 py-10 text-center">
-        <AlertCircle size={24} className="mx-auto text-zinc-400" />
-        <p className="text-sm font-medium text-zinc-700 mt-3">
-          Could not load deliveries
-        </p>
-        <RiderBtn variant="secondary" size="sm" onClick={() => refetch()} className="mt-3">
-          Try again
-        </RiderBtn>
-      </div>
-    );
-  }
-
-  if (!deliveries || deliveries.length === 0) {
-    return (
-      <div className="bg-white border border-zinc-200/70 px-6 py-12 text-center">
-        <Bike size={26} className="mx-auto text-zinc-300" />
-        <p className="text-sm font-medium text-zinc-700 mt-3">
-          No active deliveries
-        </p>
-        <p className="text-xs text-zinc-500 mt-1">
-          Accept a delivery task to see it here
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <div className="text-[11px] font-medium text-zinc-500 mb-3">
-        {deliveries.length} active task{deliveries.length !== 1 ? 's' : ''}
-      </div>
-      <div className="space-y-1.5">
+      </p>
+      <div className="space-y-2">
         {deliveries.map((del) => {
-          const isDelivered = del.status === 'DELIVERED';
+          const vendorName = deliveryVendorName(del);
+          const earnings = deliveryEarnings(del);
+          const destAddr = deliveryDestAddr(del);
+          const distance = deliveryDistance(del);
+
           return (
-            <button
+            <div
               key={del.id}
-              onClick={() => setSelectedDelivery(del)}
-              className="w-full bg-white border border-zinc-200/70 hover:border-zinc-300 transition-colors px-4 py-3 flex items-center justify-between gap-4 text-left"
+              className={`bg-white border transition-colors px-4 py-3 ${
+                disabled
+                  ? 'border-zinc-200/50 opacity-60'
+                  : 'border-zinc-200/70 hover:border-zinc-300'
+              }`}
             >
-              <div className="min-w-0 flex-1 flex items-center gap-3">
-                <div
-                  className={`w-8 h-8 rounded-[3px] flex items-center justify-center shrink-0 ${
-                    isDelivered ? 'bg-emerald-50' : 'bg-amber-50'
-                  }`}
-                >
-                  <Store
-                    size={13}
-                    className={isDelivered ? 'text-emerald-500' : 'text-amber-500'}
-                  />
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
+                      <Store size={13} className="text-amber-500" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-zinc-800 truncate leading-snug">
+                        {vendorName}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
+                        {destAddr}
+                      </p>
+                      {distance !== '—' && (
+                        <p className="text-[11px] text-zinc-400 mt-0.5 tabular-nums">
+                          {distance}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-zinc-800 truncate">
-                    {deliveryVendorName(del)}
+                <div className="text-right shrink-0">
+                  <p className="text-sm font-semibold text-emerald-600 tabular-nums">
+                    {formatXAF(earnings)}
                   </p>
-                  <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
-                    #{(
-                      del.orderNumber ?? del.orderId ?? ''
-                    )
-                      .slice(-6)
-                      .toUpperCase() || '—'}
-                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <RiderBtn
+                    variant="primary"
+                    size="sm"
+                    icon={Check}
+                    onClick={() => acceptDelivery({ deliveryId: del.id! })}
+                    loading={isAcceptingDelivery}
+                    disabled={disabled}
+                  >
+                    Accept
+                  </RiderBtn>
+                  <RiderBtn
+                    variant="ghost"
+                    size="sm"
+                    icon={X}
+                    onClick={() =>
+                      declineDelivery({
+                        id: del.id!,
+                        payload: {
+                          deliveryId: del.id!,
+                          reason: 'Not available',
+                        },
+                      })
+                    }
+                    disabled={disabled}
+                  >
+                    Pass
+                  </RiderBtn>
                 </div>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <StatusBadge status={del.status} />
-                <span className="text-sm font-semibold text-emerald-600 tabular-nums">
-                  {formatXAF(deliveryEarnings(del))}
-                </span>
-              </div>
-            </button>
+            </div>
           );
         })}
       </div>
-
-      {/* Delivery detail slide-over */}
-      <RiderSlideOver
-        open={!!selectedDelivery}
-        onClose={() => setSelectedDelivery(null)}
-        title={selectedDelivery ? deliveryVendorName(selectedDelivery) : ''}
-      >
-        {selectedDelivery && (
-          <ActiveDeliveryDetail
-            delivery={selectedDelivery}
-            onOpenConfirm={() => {
-              setConfirmModal(selectedDelivery);
-              setSelectedDelivery(null);
-            }}
-          />
-        )}
-      </RiderSlideOver>
-
-      {/* Confirm delivery OTP modal */}
-      {confirmModal && (
-        <ConfirmDeliveryModal
-          delivery={confirmModal}
-          onClose={() => setConfirmModal(null)}
-        />
-      )}
-    </>
-  );
-}
-
-// ── Active delivery detail (slide-over content) ──────────────────────────────
-function ActiveDeliveryDetail({
-  delivery,
-  onOpenConfirm,
-}: {
-  delivery: DeliveryTask;
-  onOpenConfirm: () => void;
-}) {
-  const { updateDeliveryStatus, confirmPickupAsync, isConfirmingPickup, reportIssueAsync, isReportingIssue } =
-    useRiderMutation();
-  const [confirmingPickup, setConfirmingPickup] = useState(false);
-  const [issueModal, setIssueModal] = useState(false);
-  const [issueText, setIssueText] = useState('');
-
-  // Auto-transition ASSIGNED → EN_ROUTE_TO_VENDOR
-  useEffect(() => {
-    if (
-      delivery.id &&
-      (delivery.status === 'ASSIGNED' || delivery.status === 'READY_FOR_PICKUP')
-    ) {
-      updateDeliveryStatus({
-        id: delivery.id,
-        payload: { status: 'EN_ROUTE_TO_VENDOR' as DeliveryStatus },
-      });
-    }
-  }, [delivery.id, delivery.status, updateDeliveryStatus]);
-
-  const stepIndex = STATUS_FLOW.indexOf(delivery.status!);
-  const currentStep = stepIndex >= 0 ? stepIndex : 0;
-  const isDelivered = delivery.status === 'DELIVERED';
-  const vendorName = deliveryVendorName(delivery);
-  const destAddr = deliveryDestAddr(delivery);
-  const earnings = deliveryEarnings(delivery);
-  const orderRef = (delivery.orderNumber ?? delivery.orderId ?? '')
-    .slice(-6)
-    .toUpperCase() || '—';
-
-  const handleNextStep = () => {
-    if (!delivery.id) return;
-    const nextIdx = currentStep + 1;
-    if (nextIdx >= STATUS_FLOW.length) return;
-    const nextStatus = STATUS_FLOW[nextIdx];
-
-    if (nextStatus === 'PICKED_UP') {
-      setConfirmingPickup(true);
-      confirmPickupAsync(
-        { id: delivery.id, payload: { pickupNotes: 'Items collected' } },
-      ).finally(() => setConfirmingPickup(false));
-    } else {
-      updateDeliveryStatus({ id: delivery.id, payload: { status: nextStatus } });
-    }
-  };
-
-  const nextLabel =
-    delivery.status === 'PICKED_UP' || delivery.status === 'EN_ROUTE_TO_BUYER'
-      ? 'Mark as arrived'
-      : delivery.status === 'ARRIVED_AT_BUYER'
-      ? 'Complete delivery'
-      : 'Next step';
-
-  return (
-    <div className="space-y-5">
-      {/* Order + Status */}
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-            Order
-          </p>
-          <p className="text-sm font-medium text-zinc-800 mt-0.5">#{orderRef}</p>
-        </div>
-        <StatusBadge status={delivery.status} />
-      </div>
-
-      {/* Status progress */}
-      <div>
-        <div className="flex items-center gap-1">
-          {STATUS_FLOW.slice(0, -1).map((status, i) => {
-            const done = i < currentStep;
-            const curr = i === currentStep;
-            return (
-              <React.Fragment key={status}>
-                <div
-                  className={`w-2 h-2 rounded-full ${
-                    done
-                      ? 'bg-emerald-400'
-                      : curr
-                      ? 'bg-amber-400'
-                      : 'bg-zinc-200'
-                  }`}
-                />
-                {i < STATUS_FLOW.length - 2 && (
-                  <div
-                    className={`flex-1 h-[3px] rounded-full ${
-                      i < currentStep ? 'bg-emerald-200' : 'bg-zinc-100'
-                    }`}
-                  />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-        <p className="text-[11px] font-medium text-zinc-500 mt-1.5">
-          {STATUS_LABELS[delivery.status!] ?? delivery.status ?? '—'}
-        </p>
-      </div>
-
-      {/* Vendor */}
-      <div>
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
-          Pickup from
-        </p>
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
-            <Store size={15} className="text-amber-500" />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-zinc-800">{vendorName}</p>
-            {delivery.vendor?.address && (
-              <p className="text-xs text-zinc-500">{delivery.vendor.address}</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Destination */}
-      {destAddr !== '—' && (
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
-            Deliver to
-          </p>
-          <div className="flex items-start gap-2">
-            <MapPin size={13} className="text-emerald-500 mt-0.5 shrink-0" />
-            <p className="text-sm text-zinc-700">{destAddr}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Items */}
-      {delivery.orderItems && delivery.orderItems.length > 0 && (
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
-            Items
-          </p>
-          <div className="space-y-1">
-            {delivery.orderItems.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between text-sm"
-              >
-                <span className="text-zinc-700 truncate">
-                  {item.quantity && (
-                    <span className="text-zinc-400 mr-1">×{item.quantity}</span>
-                  )}
-                  {item.menuItemName ?? 'Item'}
-                </span>
-                {item.totalPrice && (
-                  <span className="text-zinc-600 font-medium tabular-nums shrink-0 ml-2">
-                    {formatXAF(item.totalPrice)}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Earnings */}
-      <div className="bg-amber-50 border border-amber-100 px-4 py-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 mb-0.5">
-          Earnings
-        </p>
-        <p className="text-lg font-bold text-amber-800">{formatXAF(earnings)}</p>
-      </div>
-
-      {/* Actions */}
-      {!isDelivered && (
-        <div className="space-y-2">
-          <RiderBtn
-            variant="primary"
-            icon={Navigation}
-            onClick={
-              delivery.status === 'ARRIVED_AT_BUYER' ? onOpenConfirm : handleNextStep
-            }
-            loading={isConfirmingPickup}
-            className="w-full justify-center"
-          >
-            {nextLabel}
-          </RiderBtn>
-
-          {/* Report issue */}
-          <RiderBtn
-            variant="ghost"
-            icon={Flag}
-            onClick={() => setIssueModal(true)}
-            className="w-full justify-center"
-          >
-            Report an issue
-          </RiderBtn>
-        </div>
-      )}
-
-      {/* Delivered state */}
-      {isDelivered && (
-        <div className="bg-emerald-50 border border-emerald-100 px-4 py-3 flex items-center gap-2">
-          <Check size={14} className="text-emerald-500" />
-          <span className="text-sm font-medium text-emerald-700">Delivered</span>
-        </div>
-      )}
-
-      {/* Issue modal */}
-      <RiderModal
-        open={issueModal}
-        onClose={() => setIssueModal(false)}
-        title="Report Issue"
-      >
-        <div className="space-y-3">
-          <p className="text-xs text-zinc-600">
-            Describe the issue with this delivery
-          </p>
-          <textarea
-            value={issueText}
-            onChange={(e) => setIssueText(e.target.value)}
-            placeholder="Wrong address, missing items, etc."
-            rows={3}
-            className="w-full px-3 py-2 text-sm border border-zinc-200 rounded-[2px] focus:outline-none focus:border-amber-500 transition-colors resize-none text-zinc-800 placeholder:text-zinc-400"
-          />
-          <div className="flex items-center gap-2">
-            <RiderBtn
-              variant="danger"
-              size="sm"
-              icon={Flag}
-              disabled={!issueText.trim()}
-              loading={isReportingIssue}
-              onClick={() => {
-                if (!delivery.id || !issueText.trim()) return;
-                reportIssueAsync({
-                  id: delivery.id,
-                  payload: { issueType: 'OTHER', description: issueText.trim() },
-                });
-                setIssueText('');
-                setIssueModal(false);
-              }}
-              className="flex-1 justify-center"
-            >
-              Submit report
-            </RiderBtn>
-            <RiderBtn
-              variant="ghost"
-              size="sm"
-              onClick={() => setIssueModal(false)}
-            >
-              Cancel
-            </RiderBtn>
-          </div>
-        </div>
-      </RiderModal>
     </div>
   );
 }
 
-// ── Confirm delivery OTP modal ───────────────────────────────────────────────
-function ConfirmDeliveryModal({
+// ── Delivery confirmation sheet ─────────────────────────────────────────────
+
+function DeliveryConfirmSheet({
   delivery,
   onClose,
+  lastPosition,
 }: {
   delivery: DeliveryTask;
   onClose: () => void;
+  lastPosition: { latitude: number; longitude: number } | null;
 }) {
   const { confirmDeliveryAsync, isConfirmingDelivery } = useRiderMutation();
   const [otp, setOtp] = useState('');
-  const [notes, setNotes] = useState('');
+  const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhoto(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setPhotoPreview(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const removePhoto = () => {
+    setPhoto(null);
+    setPhotoPreview(null);
+    if (fileRef.current) fileRef.current.value = '';
+  };
 
   const handleConfirm = async () => {
     if (!delivery.id) return;
     await confirmDeliveryAsync({
       id: delivery.id,
-      payload: { deliveryCode: otp, notes },
+      payload: {
+        otp,
+        note: note.trim() || undefined,
+        photo: photo ?? undefined,
+        latitude: lastPosition?.latitude,
+        longitude: lastPosition?.longitude,
+      },
     });
     onClose();
   };
 
+  const gpsOk = lastPosition != null;
+  const buyerName = deliveryBuyerName(delivery);
+  const destAddr = deliveryDestAddr(delivery);
+
   return (
-    <RiderModal open={!!delivery} onClose={onClose} title="Confirm Delivery" width="sm">
+    <RiderBottomSheet open onClose={onClose} title="Complete Delivery">
       <div className="space-y-4">
-        <p className="text-xs text-zinc-600">
-          Enter the delivery code provided by the customer to complete this delivery.
-        </p>
+        {/* Buyer info summary */}
+        <div className="bg-emerald-50 border border-emerald-100 rounded-[3px] p-3">
+          <div className="flex items-center gap-2">
+            <User size={14} className="text-emerald-600 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-zinc-800">{buyerName}</p>
+              <p className="text-xs text-zinc-500">{destAddr}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* OTP */}
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5 block">
             Delivery Code (OTP)
           </label>
+          <p className="text-xs text-zinc-400 mb-2">
+            Ask the customer for the 6-digit code from their order.
+          </p>
           <input
             type="text"
             value={otp}
-            onChange={(e) => setOtp(e.target.value)}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="000000"
-            className="w-full px-3 py-2.5 text-sm border border-zinc-200 rounded-[2px] focus:outline-none focus:border-amber-500 transition-colors text-center text-lg font-bold tracking-widest text-zinc-800 placeholder:text-zinc-300"
+            className="w-full px-3 py-2.5 text-sm border border-zinc-200 rounded-[3px] focus:outline-none focus:border-emerald-500 transition-colors text-center text-lg font-bold tracking-widest text-zinc-800 placeholder:text-zinc-300"
             maxLength={6}
             autoFocus
+            inputMode="numeric"
           />
         </div>
+
+        {/* Note */}
         <div>
           <label className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5 block">
-            Notes (optional)
+            Note (optional)
           </label>
           <input
             type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
             placeholder="Delivery completed successfully"
-            className="w-full px-3 py-2 text-sm border border-zinc-200 rounded-[2px] focus:outline-none focus:border-amber-500 transition-colors text-zinc-800 placeholder:text-zinc-400"
+            className="w-full px-3 py-2 text-sm border border-zinc-200 rounded-[3px] focus:outline-none focus:border-emerald-500 transition-colors text-zinc-800 placeholder:text-zinc-400"
           />
         </div>
+
+        {/* Photo */}
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
+            Photo (optional)
+          </p>
+          {photoPreview ? (
+            <div className="relative inline-block w-full">
+              <img
+                src={photoPreview}
+                alt="Delivery preview"
+                className="h-28 w-full object-cover rounded-[3px] border border-zinc-200"
+              />
+              <button
+                onClick={removePhoto}
+                className="absolute top-1.5 right-1.5 p-1 bg-black/50 rounded-full text-white hover:bg-black/70 transition-colors"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="w-full h-16 border-2 border-dashed border-zinc-200 rounded-[3px] flex items-center justify-center gap-1.5 hover:border-zinc-300 hover:bg-zinc-50 transition-colors"
+            >
+              <Camera size={14} className="text-zinc-300" />
+              <span className="text-[11px] font-medium text-zinc-400">
+                Add photo
+              </span>
+            </button>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+        </div>
+
+        {/* GPS indicator */}
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-block w-2 h-2 rounded-full ${
+              gpsOk ? 'bg-emerald-400' : 'bg-zinc-200'
+            }`}
+          />
+          <span className="text-[11px] font-medium text-zinc-500">
+            {gpsOk
+              ? `GPS locked (${lastPosition!.latitude.toFixed(4)}, ${lastPosition!.longitude.toFixed(4)})`
+              : 'GPS unavailable — position will not be sent'}
+          </span>
+        </div>
+
+        {/* Actions */}
         <div className="flex items-center gap-2 pt-1">
           <RiderBtn
-            variant="primary"
+            variant="success"
             icon={Check}
             onClick={handleConfirm}
             loading={isConfirmingDelivery}
-            disabled={otp.length < 4}
+            disabled={otp.length < 4 || isConfirmingDelivery}
             className="flex-1 justify-center"
           >
             Confirm Delivery
           </RiderBtn>
-          <RiderBtn variant="ghost" onClick={onClose}>
+          <RiderBtn
+            variant="ghost"
+            onClick={onClose}
+            disabled={isConfirmingDelivery}
+          >
             Cancel
           </RiderBtn>
         </div>
       </div>
-    </RiderModal>
+    </RiderBottomSheet>
   );
-}
-
-// ── Status badge helper ──────────────────────────────────────────────────────
-function StatusBadge({ status }: { status: string | undefined }) {
-  const badge =
-    STATUS_LABELS[status as keyof typeof STATUS_LABELS] ??
-    status?.replace(/_/g, ' ').toLowerCase() ??
-    '—';
-
-  const variant =
-    status === 'DELIVERED'
-      ? ('success' as const)
-      : status === 'EN_ROUTE_TO_VENDOR' || status === 'EN_ROUTE_TO_BUYER'
-      ? ('info' as const)
-      : status === 'ARRIVED_AT_VENDOR' || status === 'ARRIVED_AT_BUYER'
-      ? ('warning' as const)
-      : ('default' as const);
-
-  return <RiderBadge variant={variant}>{badge}</RiderBadge>;
 }

@@ -54,13 +54,34 @@ export interface OrderReview {
 // based on the timestamp fields the order carries (acceptedAt, readyAt, etc.)
 export type OrderStatus =
   | 'PENDING'
+  | 'RIDER_ASSIGNED'
   | 'ACCEPTED'
   | 'PREPARING'
+  | 'READY_FOR_PICKUP'
   | 'READY'
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
+  | 'REJECTED'
   | 'CANCELLED'
   | (string & {});
+
+/** Rider info embedded on an order when a rider is assigned */
+export interface OrderRiderInfo {
+  id?: string;
+  userId?: string;
+  firstName?: string;
+  lastName?: string;
+  phoneNumber?: string;
+  vehicleType?: string;
+  vehiclePlate?: string;
+  vehicleModel?: string;
+  currentLatitude?: number | null;
+  currentLongitude?: number | null;
+  lastLocationAt?: string;
+  averageRating?: string;
+  totalReviews?: number;
+  backgroundCheckDone?: boolean;
+}
 
 export interface Order {
   id: string;
@@ -89,11 +110,20 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
   orderItems: OrderItem[];
-  riderProfile: unknown | null;
+  /** Full rider profile object when a rider is assigned, null otherwise */
+  riderProfile: OrderRiderInfo | null;
   vendorProfile: OrderVendorSummary;
   deliveryAddress: OrderDeliveryAddress;
   review: OrderReview | null;
   payment: OrderPayment | null;
+  /** Nested delivery object (populated when a rider is assigned) */
+  delivery?: {
+    id?: string;
+    deliveryOtp?: string | null;
+    deliveryOtpVerified?: boolean;
+    riderPayout?: string;
+    status?: string;
+  } | null;
 }
 
 export interface CheckoutPayload {

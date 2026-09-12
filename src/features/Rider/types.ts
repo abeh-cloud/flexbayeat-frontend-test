@@ -7,13 +7,23 @@ export type RiderStatus =
   | 'APPROVED'
   | 'REJECTED'
   | 'SUSPENDED'
-  | 'ACTIVE';
+  | 'ACTIVE'
+  | 'INACTIVE';
+
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 export interface RiderProfile {
   id?: string;
   userId?: string;
   status?: RiderStatus;
+  deliveries: [];
+  user?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    avatarUrl?: string | null;
+  };
   nationalIdUrl?: string | null;
   licenseUrl?: string | null;
   vehicleType?: VehicleType;
@@ -62,7 +72,7 @@ export interface RiderProfilePayload {
 export interface UpdateRiderProfilePayload {
   vehicleType?: VehicleType;
   phoneNumber?: string;
-  isAvailable?: boolean;
+  status?: RiderStatus;
 }
 
 // ── Location ─────────────────────────────────────────────────────────────────
@@ -91,17 +101,11 @@ export interface RiderCurrentLocation {
 export type DeliveryStatus =
   | 'PENDING'
   | 'ASSIGNED'
-  | 'READY_FOR_PICKUP'
-  | 'EN_ROUTE_TO_VENDOR'
-  | 'ARRIVED_AT_VENDOR'
   | 'PICKED_UP'
   | 'OUT_FOR_DELIVERY'
-  | 'EN_ROUTE_TO_BUYER'
-  | 'ARRIVED_AT_BUYER'
   | 'DELIVERED'
   | 'FAILED'
-  | 'RETURNED'
-  | 'CANCELLED';
+  | 'RETURNED';
 
 export interface VendorInfo {
   id?: string;
@@ -158,27 +162,68 @@ export interface EstimatedEarnings {
 export interface DeliveryTask {
   id?: string;
   orderId?: string;
-  orderNumber?: string;
+  riderProfileId?: string;
   status?: DeliveryStatus;
-  subtotal?: string;
+  // Rider earnings (flat on the delivery — what the rider is paid)
   deliveryFee?: string;
-  serviceFee?: string;
-  taxes?: string;
-  discount?: string;
-  total?: string;
-  specialInstructions?: string | null;
-  estimatedPrepMin?: number | null;
-  estimatedDeliveryMin?: number | null;
+  riderPayout?: string;
+  deliveryCommission?: string;
+  peakMultiplier?: string;
+  // Geometry / timing
+  pickupLatitude?: number | null;
+  pickupLongitude?: number | null;
+  dropLatitude?: number | null;
+  dropLongitude?: number | null;
+  distanceKm?: string | null;
+  estimatedMinutes?: number | null;
+  actualMinutes?: number | null;
+  // OTP + proof of completion
+  deliveryOtp?: string | null;
+  deliveryOtpVerified?: boolean;
+  pickupPhotoUrl?: string | null;
+  deliveryPhotoUrl?: string | null;
+  // Timeline
+  assignedAt?: string;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+  failedAt?: string | null;
+  failureReason?: string | null;
+  incidentReport?: string | null;
+  routePolyline?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  // Nested order — real API shape
+  order?: {
+    id?: string;
+    orderNumber?: string;
+    subtotal?: string;
+    deliveryFee?: string;
+    serviceFee?: string;
+    taxes?: string;
+    discount?: string;
+    total?: string;
+    specialInstructions?: string | null;
+    estimatedPrepMin?: number | null;
+    estimatedDeliveryMin?: number | null;
+    status?: string;
+    vendorProfile?: VendorInfo;
+    buyerProfile?: BuyerProfileInfo;
+    deliveryAddress?: DeliveryAddressInfo;
+    orderItems?: OrderItemInfo[];
+  };
+  // Legacy flat fallbacks — keep for safe navigation on older payloads
   vendor?: VendorInfo;
-  vendorProfile?: VendorInfo;   // real API key
+  vendorProfile?: VendorInfo;
   deliveryAddress?: DeliveryAddressInfo;
   buyerProfile?: BuyerProfileInfo;
   orderItems?: OrderItemInfo[];
+  orderNumber?: string;
+  subtotal?: string;
+  total?: string;
+  specialInstructions?: string | null;
   estimatedDistanceKm?: number;
-  earnings?: number;            // spec
-  estimatedEarnings?: EstimatedEarnings; // real API key
+  earnings?: number;            // spec fallback
+  estimatedEarnings?: EstimatedEarnings;
 }
 
 // ── DTOs ─────────────────────────────────────────────────────────────────────
@@ -192,13 +237,16 @@ export interface DeclineDeliveryDto {
 }
 
 export interface ConfirmPickupDto {
-  pickupNotes?: string;
-  photoUrl?: string;
+  note?: string;
+  photo?: File;
 }
 
 export interface ConfirmDeliveryDto {
-  deliveryCode?: string;
-  notes?: string;
+  otp: string;
+  note?: string;
+  photo?: File;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface UpdateDeliveryStatusDto {
@@ -218,17 +266,12 @@ export interface DeliveryActionResponse {
 
 // ── Earnings ──────────────────────────────────────────────────────────────────
 export interface EarningsSummary {
-  daily?: EarningsPeriod;
-  weekly?: EarningsPeriod;
-  monthly?: EarningsPeriod;
-  totalEarned?: string;
-  totalPending?: string;
-  totalPaidOut?: string;
-}
-
-export interface EarningsPeriod {
-  amount?: string;
-  count?: number;
+  totalEarnings?: number;
+  totalBaseFees?: number;
+  totalBonuses?: number;
+  totalTips?: number;
+  totalDeliveries?: number;
+  availableBalance?: string;
 }
 
 export interface EarningsEntry {
@@ -260,7 +303,22 @@ export interface RequestPayoutPayload {
   note?: string;
 }
 
-// ── Issue reporting ──────────────────────────────────────────────────────────
+// ── Demand Heatmap ────────────────────────────────────────────────────────────
+export interface HeatmapCell {
+  lat: number;
+  lng: number;
+  count: number;
+  demandLevel: 1 | 2 | 3 | 4;
+}
+
+export interface DemandHeatmapResponse {
+  cells: HeatmapCell[];
+  center: { latitude: number; longitude: number };
+  radiusKm: number;
+  gridResolution: number;
+}
+
+// ── Issues ────────────────────────────────────────────────────────────────────
 export interface ReportIssuePayload {
   issueType: 'WRONG_ADDRESS' | 'MISSING_ITEMS' | 'DAMAGED_ITEMS' | 'CUSTOMER_UNAVAILABLE' | 'OTHER';
   description: string;

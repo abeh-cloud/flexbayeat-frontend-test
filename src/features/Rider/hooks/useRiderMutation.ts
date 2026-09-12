@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { riderFetchEngine } from '../services/fetchEngine';
 import type {
+  RiderProfile,
   RiderProfilePayload,
   UpdateRiderProfilePayload,
   RiderLocationPayload,
@@ -109,6 +110,7 @@ export function useRiderMutation() {
       riderFetchEngine.updateDeliveryStatus(id, payload),
     onSuccess: () => {
       toast.success('Status updated', { duration: 3000 });
+      invalidateDeliveries();
     },
     onError: (error: Error) => {
       if (dev) console.error('[updateDeliveryStatus]', error);
@@ -124,6 +126,7 @@ export function useRiderMutation() {
       riderFetchEngine.confirmPickup(id, payload),
     onSuccess: () => {
       toast.success('Pickup confirmed!', { duration: 4000 });
+      invalidateDeliveries();
     },
     onError: (error: Error) => {
       if (dev) console.error('[confirmPickup]', error);
@@ -139,6 +142,7 @@ export function useRiderMutation() {
       riderFetchEngine.confirmDelivery(id, payload),
     onSuccess: () => {
       toast.success('Delivery completed!', { duration: 5000 });
+      invalidateDeliveries();
     },
     onError: (error: Error) => {
       if (dev) console.error('[confirmDelivery]', error);
@@ -183,12 +187,24 @@ export function useRiderMutation() {
     },
   });
 
+  // ── Availability toggle ──────────────────────────────────────────────────
+  /** Switches the rider between ACTIVE and INACTIVE */
+  const toggleAvailability = () => {
+    const queryData = queryClient.getQueryData<RiderProfile>(['rider-profile']);
+    const isActive = queryData?.status === 'ACTIVE';
+    updateProfileMutation.mutate({ status: isActive ? 'INACTIVE' : 'ACTIVE' });
+  };
+
+  const isTogglingAvailability = updateProfileMutation.isPending;
+
   return {
     createRiderProfile: createMutation.mutate,
     createRiderProfileAsync: createMutation.mutateAsync,
     isCreatingRiderProfile: createMutation.isPending,
     updateRiderProfile: updateProfileMutation.mutate,
     isUpdatingRiderProfile: updateProfileMutation.isPending,
+    toggleAvailability,
+    isTogglingAvailability,
     updateLocation: locationMutation.mutate,
     isUpdatingLocation: locationMutation.isPending,
     acceptDelivery: acceptDeliveryMutation.mutate,
@@ -197,6 +213,7 @@ export function useRiderMutation() {
     declineDelivery: declineDeliveryMutation.mutate,
     isDecliningDelivery: declineDeliveryMutation.isPending,
     updateDeliveryStatus: updateStatusMutation.mutate,
+    isUpdatingDeliveryStatus: updateStatusMutation.isPending,
     confirmPickup: confirmPickupMutation.mutate,
     confirmPickupAsync: confirmPickupMutation.mutateAsync,
     isConfirmingPickup: confirmPickupMutation.isPending,

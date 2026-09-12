@@ -122,6 +122,7 @@ export const adminFetchEngine = {
     if (process.env.NODE_ENV === 'development') {
       console.log('Available Riders Response:', response.data);
     }
-    return response.data;
+    // API returns { riders: AdminAvailableRider[], total, locationFilter }
+    return (response.data as { riders: AdminAvailableRider[] }).riders ?? [];
   },
 };

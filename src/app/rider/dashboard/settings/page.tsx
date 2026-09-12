@@ -1,6 +1,6 @@
 // src/app/rider/dashboard/settings/page.tsx
 'use client';
-import React from 'react';
+import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Bell,
@@ -8,9 +8,16 @@ import {
   MapPin,
   RefreshCw,
   Target,
+  Power,
+  PowerOff,
+  Bike,
+  Loader2,
 } from 'lucide-react';
 import { useAuthMutation } from '@/features/Auth/hooks/useAuthMutation';
 import { useRiderLocation } from '@/features/Rider/hooks/useRiderLocation';
+import { useRiderProfileQuery } from '@/features/Rider/hooks/useRiderProfileQuery';
+import { useRiderMutation } from '@/features/Rider/hooks/useRiderMutation';
+import { AvailabilityToggleModal } from '@/features/Rider/components/AvailabilityToggleModal';
 import { RiderBtn } from '@/features/Rider/components/RiderUI';
 
 const LocationMap = dynamic(
@@ -34,11 +41,94 @@ const GPS_LABEL: Record<string, { label: string; color: string }> = {
 export default function RiderSettingsPage() {
   const { logout, isLoggingOut } = useAuthMutation();
   const { gpsStatus, lastPosition, refresh, isUpdating } = useRiderLocation();
+  const { riderProfile, isLoadingRiderProfile } = useRiderProfileQuery();
+  const { toggleAvailability, isTogglingAvailability } = useRiderMutation();
+
+  const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
 
   const gps = GPS_LABEL[gpsStatus] ?? { label: 'Unknown', color: 'text-zinc-400' };
+  const isActive = riderProfile?.status === 'ACTIVE';
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      {/* ── Availability Status ──────────────────────────────────────────────── */}
+      <div>
+        <h2 className="text-base font-semibold text-zinc-800">Availability</h2>
+        <p className="text-sm text-zinc-500 mt-0.5">
+          Control whether you can receive delivery assignments
+        </p>
+      </div>
+
+      <div className="bg-white border border-zinc-200 rounded-[3px] overflow-hidden">
+        {isLoadingRiderProfile ? (
+          <div className="px-5 py-6 flex items-center justify-center">
+            <Loader2 size={16} className="animate-spin text-zinc-400" />
+          </div>
+        ) : (
+          <>
+            <div className="px-5 py-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-11 h-11 rounded-lg flex items-center justify-center ${
+                      isActive ? 'bg-emerald-50' : 'bg-zinc-100'
+                    }`}
+                  >
+                    <Bike
+                      size={20}
+                      className={isActive ? 'text-emerald-500' : 'text-zinc-400'}
+                    />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-zinc-900">
+                      {isActive ? 'Active' : 'Inactive'}
+                    </p>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      {isActive
+                        ? 'You can receive delivery assignments'
+                        : 'You are not accepting new deliveries'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setShowAvailabilityModal(true)}
+                  className={`px-4 py-2 text-xs font-semibold rounded-lg shadow-sm transition-colors inline-flex items-center gap-1.5 ${
+                    isActive
+                      ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200'
+                      : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200'
+                  }`}
+                >
+                  {isActive ? (
+                    <>
+                      <PowerOff size={13} />
+                      Go Inactive
+                    </>
+                  ) : (
+                    <>
+                      <Power size={13} />
+                      Go Active
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {riderProfile?.vehiclePlate && (
+              <div className="px-5 py-3 bg-zinc-50 border-t border-zinc-100 flex items-center gap-2 text-xs text-zinc-500">
+                <Bike size={12} className="text-zinc-400" />
+                {riderProfile.vehiclePlate}
+                {riderProfile.vehicleModel ? ` · ${riderProfile.vehicleModel}` : ''}
+                <span className="text-zinc-300">|</span>
+                {riderProfile.totalDeliveries != null && (
+                  <span>{riderProfile.totalDeliveries} deliveries</span>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
       {/* ── Location & GPS ────────────────────────────────────────────────── */}
       <div>
         <h2 className="text-base font-semibold text-zinc-800">Location &amp; GPS</h2>
@@ -196,6 +286,18 @@ export default function RiderSettingsPage() {
           </div>
         </button>
       </div>
+
+      {/* Availability modal */}
+      <AvailabilityToggleModal
+        open={showAvailabilityModal}
+        onClose={() => setShowAvailabilityModal(false)}
+        onConfirm={() => {
+          toggleAvailability();
+          setShowAvailabilityModal(false);
+        }}
+        currentStatus={riderProfile?.status ?? 'INACTIVE'}
+        isPending={isTogglingAvailability}
+      />
     </div>
   );
 }

@@ -1,26 +1,136 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Menu,
-  Search,
   ShoppingBag,
   Heart,
   User,
   MapPin,
   Phone,
+  Search,
+  X,
+  ChevronDown,
+  Store,
+  UtensilsCrossed,
+  Loader2,
 } from "lucide-react";
 import { MobileSidebar } from "./MobileSidebar";
 import { FiUser } from "react-icons/fi";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { useProfileQuery } from "@/features/Auth/hooks/useProfileQuery";
 import { useCartQuery } from "@/features/Buyer/hooks/useCartQuery";
+import { useAutocompleteQuery } from "@/features/Search/hooks/useAutocompleteQuery";
+import type { AutocompleteItem, SearchFilterType } from "@/features/Search/types";
+
+const FILTER_OPTIONS: { key: SearchFilterType; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'vendors', label: 'Restaurants' },
+  { key: 'menu_items', label: 'Meals' },
+];
 
 const Header: React.FC = () => {
+  const router = useRouter();
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
-  
+
   // Hydration guard state
   const [isMounted, setIsMounted] = useState<boolean>(false);
+
+  // ── Search state ──────────────────────────────────────────────────────────
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterType, setFilterType] = useState<SearchFilterType>('all');
+  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const { data: autocompleteData, isLoading: autocompleteLoading } =
+    useAutocompleteQuery(searchQuery);
+
+  const suggestions: AutocompleteItem[] = autocompleteData?.suggestions ?? [];
+  const showDropdown = searchFocused && searchQuery.trim().length >= 2;
+  const hasSuggestions = suggestions.length > 0;
+
+  // Debug autocomplete flow
+  if (typeof window !== 'undefined' && searchQuery.trim().length >= 2) {
+    console.log('🔍 [Header Autocomplete]', { searchQuery, suggestionsCount: suggestions.length, searchFocused });
+  }
+
+  // Close on outside click
+  useEffect(() => {
+    if (!searchFocused && !filterOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setSearchFocused(false);
+        setFilterOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [searchFocused, filterOpen]);
+
+  useEffect(() => {
+    setSelectedIndex(-1);
+  }, [suggestions.length]);
+
+  const navigateSearch = useCallback(
+    (q: string) => {
+      const trimmed = q.trim();
+      if (!trimmed) return;
+      setSearchFocused(false);
+      inputRef.current?.blur();
+      const typeParam = filterType !== 'all' ? `&type=${filterType}` : '';
+      router.push(`/search?q=${encodeURIComponent(trimmed)}${typeParam}`);
+    },
+    [router, filterType],
+  );
+
+  const handleAutocompleteNav = useCallback(
+    (item: AutocompleteItem) => {
+      setSearchFocused(false);
+      inputRef.current?.blur();
+      // Real API types: "menu_item", "vendor", "user"
+      if (item.type === 'vendor') {
+        router.push(`/restaurant/${item.id}`);
+      } else {
+        // menu_item — link to meals page with item filter
+        router.push(`/meals?itemId=${item.id}`);
+      }
+    },
+    [router],
+  );
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!showDropdown) {
+      if (e.key === 'Enter') { e.preventDefault(); navigateSearch(searchQuery); }
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setSelectedIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0));
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
+        break;
+      case 'Enter':
+        e.preventDefault();
+        if (selectedIndex >= 0 && selectedIndex < suggestions.length) {
+          handleAutocompleteNav(suggestions[selectedIndex]);
+        } else {
+          navigateSearch(searchQuery);
+        }
+        break;
+      case 'Escape':
+        setSearchFocused(false);
+        inputRef.current?.blur();
+        break;
+    }
+  };
 
   const { user, isLoadingProfile: isLoading } = useProfileQuery();
   const { totalQuantity } = useCartQuery();
@@ -108,16 +218,136 @@ const Header: React.FC = () => {
             </Link>
           </div>
 
-          {/* Middle/Right: Enterprise Search Bar (Sharp 2px custom corners) */}
-          <div className="hidden md:flex flex-1 max-w-md lg:max-w-xl mx-2 relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-400">
-              <Search size={18} />
+          {/* Middle/Right: Enterprise Search Bar (kept original look) */}
+          <div className="hidden md:flex flex-1 max-w-md lg:max-w-xl mx-2 relative" ref={searchRef}>
+            <div className={`flex items-center w-full bg-white border rounded-[2px] transition-all ${
+              searchFocused ? 'border-amber-500 ring-1 ring-amber-500/30' : 'border-amber-500'
+            }`}>
+              {/* Filter dropdown */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen(!filterOpen)}
+                  className="flex items-center gap-1 pl-3 pr-1.5 py-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 border-r border-neutral-200 whitespace-nowrap"
+                >
+                  {FILTER_OPTIONS.find(f => f.key === filterType)?.label}
+                  <ChevronDown size={12} className={`transition-transform ${filterOpen ? 'rotate-180' : ''}`} />
+                </button>
+                <AnimatePresence>
+                  {filterOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.12 }}
+                      className="absolute top-full left-0 mt-1 bg-white border border-zinc-200 rounded-lg shadow-lg overflow-hidden z-50 min-w-[140px]"
+                    >
+                      {FILTER_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.key}
+                          onClick={() => { setFilterType(opt.key); setFilterOpen(false); inputRef.current?.focus(); }}
+                          className={`w-full px-3 py-2 text-left text-xs transition-colors ${
+                            filterType === opt.key
+                              ? 'bg-amber-50 text-amber-700 font-semibold'
+                              : 'text-neutral-700 hover:bg-zinc-50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Search icon */}
+              <div className="pl-2 flex items-center pointer-events-none text-neutral-400 shrink-0">
+                <Search size={18} />
+              </div>
+
+              {/* Input — exactly as before */}
+              <input
+                ref={inputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onKeyDown={handleKeyDown}
+                placeholder="Search for restaurants, cuisines, or dishes..."
+                className="w-full pl-2 pr-2 py-2 text-sm bg-transparent text-neutral-900 placeholder-neutral-400 focus:outline-none"
+                autoComplete="off"
+              />
+
+              {/* Clear */}
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => { setSearchQuery(''); inputRef.current?.focus(); }}
+                  className="mr-1.5 p-1 text-neutral-400 hover:text-neutral-600 rounded-md hover:bg-neutral-100 transition-colors shrink-0"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
-            <input
-              type="text"
-              placeholder="Search for restaurants, cuisines, or dishes..."
-              className="w-full pl-10 pr-4 py-2 text-sm bg-white text-neutral-900 placeholder-neutral-400 border rounded-[2px] focus:outline-none focus:bg-white border-amber-500 transition-all"
-            />
+
+            {/* Autocomplete dropdown */}
+            <AnimatePresence>
+              {showDropdown && (hasSuggestions || autocompleteLoading) && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute top-full left-0 right-0 mt-1 bg-white border border-zinc-200 rounded-lg shadow-lg overflow-hidden z-50"
+                >
+                  <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 border-b border-zinc-100">
+                    Suggestions
+                  </div>
+                  <div className="max-h-64 overflow-y-auto">
+                    {autocompleteLoading && !hasSuggestions ? (
+                      <div className="flex items-center justify-center py-6">
+                        <Loader2 size={14} className="animate-spin text-neutral-400" />
+                      </div>
+                    ) : (
+                      suggestions.map((item, i) => (
+                      <button
+                        key={item.id}
+                        onClick={() => handleAutocompleteNav(item)}
+                        onMouseEnter={() => setSelectedIndex(i)}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors ${
+                          i === selectedIndex ? 'bg-amber-50' : 'hover:bg-zinc-50'
+                        }`}
+                      >
+                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                          item.type === 'vendor' ? 'bg-blue-50' : 'bg-emerald-50'
+                        }`}>
+                          {item.type === 'vendor'
+                            ? <Store size={12} className="text-blue-500" />
+                            : <UtensilsCrossed size={12} className="text-emerald-500" />
+                          }
+                        </div>
+                        <div className="min-w-0 flex-1 text-left">
+                          <p className="text-xs font-medium text-neutral-800 truncate">{item.label || item.title || item.id.slice(0, 8)}</p>
+                          {item.description && (
+                            <p className="text-[11px] text-neutral-400 truncate mt-0.5">{item.description}</p>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-neutral-400 capitalize shrink-0">
+                          {item.type === 'vendor' ? 'Restaurant' : 'Meal'}
+                        </span>
+                      </button>
+                    )))}
+                  </div>
+                  <button
+                    onClick={() => navigateSearch(searchQuery)}
+                    className="w-full px-3 py-2 border-t border-zinc-100 text-xs text-neutral-500 hover:bg-zinc-50 text-left flex items-center gap-2"
+                  >
+                    <Search size={12} />
+                    Search for &ldquo;{searchQuery}&rdquo;
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Middle: Desktop App Navigation Menu */}
@@ -144,12 +374,13 @@ const Header: React.FC = () => {
 
           {/* Right: Functional Checkout Actions / Indicators */}
           <div className="flex items-center gap-1 lg:gap-3 shrink-0">
-            <button
+            <Link
+              href="/search"
               className="p-2 text-neutral-700 hover:text-neutral-900 md:hidden transition-colors"
               aria-label="Search items"
             >
-              <Search size={22} />
-            </button>
+              <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            </Link>
 
             {/* Micro-Cart Interface Component - Guarded */}
             <Link
@@ -168,7 +399,7 @@ const Header: React.FC = () => {
             {/* Authentic Identity Action Block - Guarded */}
             <Link
               href={isMounted && user ? "/buyer/account/overview" : "/auth/buyer/login"}
-              className="hidden sm:flex items-center gap-2 pl-2 pr-3 py-1.5 hover:bg-neutral-50 rounded-[2px] transition-colors group text-left"
+              className=" sm:flex items-center gap-2 pl-2 pr-3 py-1.5 hover:bg-neutral-50 rounded-[2px] transition-colors group text-left"
             >
               {!isMounted || isLoading ? (
                 <div className="w-8 h-8 border-2 border-neutral-300 border-t-neutral-900 rounded-full animate-spin" />
@@ -185,7 +416,7 @@ const Header: React.FC = () => {
               )}
             </Link>
 
-            <Link
+            {/* <Link
               href={isMounted && user ? "/buyer/account/profile" : "/auth/buyer/login"}
               className="flex sm:hidden items-center gap-2 pl-2 pr-3 py-1.5 hover:bg-neutral-50 rounded-[2px] transition-colors group text-left"
             >
@@ -193,7 +424,7 @@ const Header: React.FC = () => {
                 size={22}
                 className="text-neutral-700 hover:text-neutral-900 transition-colors"
               />
-            </Link>
+            </Link> */}
           </div>
         </div>
       </header>

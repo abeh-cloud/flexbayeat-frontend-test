@@ -10,8 +10,9 @@ export default function BuyerAccountLayout({ children }: { children: React.React
   return (
     <>
     <Header />
-    <div className="min-h-screen bg-stone-50 flex ">
+    <div className="min-h-screen bg-stone-50 ">
       {/* Desktop sidebar */}
+      <div className="flex max-w-7xl mx-auto" >
       <div className="hidden lg:block">
         <BuyerAccountSidebar />
       </div>
@@ -30,11 +31,12 @@ export default function BuyerAccountLayout({ children }: { children: React.React
     </div>
     {/* Customer support cta */}
     <div className="bg-amber-100 border-t border-amber-200">
-      <div className="container mx-auto px-5 py-4">
+      <div className="max-w-7xl mx-auto px-5 py-4">
         <p className="text-sm text-amber-800">
           Need help? <a href="/contact" className="font-semibold text-amber-600 hover:text-amber-700">Contact us</a>
         </p>
       </div>
+    </div>
     </div>
     <Newsletter />
     <Footer />    

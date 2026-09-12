@@ -120,9 +120,9 @@ export function RiderBadge({ children, variant = 'default', size = 'sm' }: Badge
   );
 }
 
-// ── Button (compact — never full-width on desktop) ──────────────────────────
+// ── Button ───────────────────────────────────────────────────────────────────
 interface BtnProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
   size?: 'sm' | 'md';
   loading?: boolean;
   icon?: React.ElementType;
@@ -131,6 +131,8 @@ interface BtnProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 const BTN_VARIANTS = {
   primary:
     'bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white disabled:bg-zinc-200 disabled:text-zinc-400',
+  success:
+    'bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white disabled:bg-zinc-200 disabled:text-zinc-400',
   secondary:
     'border border-zinc-200 hover:border-zinc-300 active:bg-zinc-50 text-zinc-700 disabled:opacity-40',
   ghost:
@@ -275,6 +277,72 @@ export function RiderSlideOver({ open, onClose, title, children }: SlideOverProp
           </button>
         </div>
         {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// ── Bottom sheet (mobile-first slide-up, centered on desktop) ────────────────
+interface BottomSheetProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+}
+
+export function RiderBottomSheet({ open, onClose, title, children }: BottomSheetProps) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handler);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handler);
+      document.body.style.overflow = '';
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open || !ref.current) return;
+    ref.current.focus();
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[9999]">
+      <div
+        className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        ref={ref}
+        tabIndex={-1}
+        className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-lg bg-white rounded-t-2xl shadow-2xl
+                   max-h-[90dvh] flex flex-col
+                   animate-[sheetUp_0.25s_ease-out]
+                   sm:top-1/2 sm:-translate-y-1/2 sm:bottom-auto sm:rounded-2xl"
+      >
+        <style>{`@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }`}</style>
+        {/* Grab handle (mobile only) */}
+        <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-zinc-200 shrink-0 sm:hidden" />
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-100 shrink-0">
+          <h2 className="text-sm font-semibold text-zinc-900">{title}</h2>
+          <button
+            onClick={onClose}
+            className="p-1 text-zinc-400 hover:text-zinc-600 transition-colors rounded-[2px] hover:bg-zinc-100"
+          >
+            <X size={14} />
+          </button>
+        </div>
+        {/* Body (scrollable) */}
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
       </div>
     </div>
