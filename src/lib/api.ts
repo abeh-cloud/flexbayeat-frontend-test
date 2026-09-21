@@ -9,7 +9,7 @@ import Cookies from 'js-cookie';
 import { API_ROUTES } from './endpoints';
 
 export const getApiBaseUrl = (): string => {
-  const envUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://3.250.40.253:5000';
+  const envUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://3.251.63.249:5000';
 
   // If envUrl is HTTPS or relative path, use it directly
   if (envUrl.startsWith('https://') || envUrl.startsWith('/')) {
