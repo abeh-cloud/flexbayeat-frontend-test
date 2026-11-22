@@ -12,10 +12,16 @@ import { AddressPayload } from '@/features/Addresses/types';
 export default function AddressSetupPage() {
   const router = useRouter();
   const { createAddressAsync, isCreating } = useAddressMutation();
+  const [serverError, setServerError] = React.useState<string | null>(null);
 
   const handleSuccess = async (payload: AddressPayload) => {
-    await createAddressAsync({ ...payload, isDefault: true });
-    router.replace('/buyer/account/profile');
+    setServerError(null);
+    try {
+      await createAddressAsync({ ...payload, isDefault: true });
+      router.replace('/buyer/account/profile');
+    } catch (err: any) {
+      setServerError(err?.message || 'Failed to save address. Please try again.');
+    }
   };
 
   return (
@@ -43,6 +49,7 @@ export default function AddressSetupPage() {
             isLoading={isCreating}
             submitLabel="Save & Continue"
             defaultValues={{ isDefault: true }}
+            serverError={serverError}
           />
         </div>
 

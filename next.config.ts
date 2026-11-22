@@ -2,19 +2,21 @@
 import type { NextConfig } from "next";
 
 const backendUrl =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://3.250.40.253:5000";
+  process.env.NEXT_PUBLIC_API_URL || "http://3.250.40.253:5000";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  allowedDevOrigins: [
-    "192.168.185.36",
-  ],
+  allowedDevOrigins: ["192.168.185.36"],
   images: {
     remotePatterns: [
       {
         protocol: "https",
         hostname: "flexbay-eat-bucket.s3.eu-west-1.amazonaws.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "mpfa-s3-bucket.s3.eu-west-1.amazonaws.com",
         pathname: "/**",
       },
     ],

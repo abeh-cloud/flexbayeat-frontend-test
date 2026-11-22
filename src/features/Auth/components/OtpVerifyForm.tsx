@@ -1,7 +1,7 @@
 // src/features/Auth/components/OtpVerifyForm.tsx
 'use client';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowRight, Loader2, RotateCcw, ArrowLeft } from 'lucide-react';
+import { ArrowRight, Loader2, RotateCcw, ArrowLeft, AlertCircle, X } from 'lucide-react';
 import { useAuthMutation } from '../hooks/useAuthMutation';
 import { commitOtpVerifiedAction } from '../services/serverActions';
 
@@ -29,6 +29,7 @@ interface OtpVerifyFormProps {
 export function OtpVerifyForm({ contact, method, onSuccess, onBack }: OtpVerifyFormProps) {
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [countdown, setCountdown] = useState(RESEND_SECONDS);
+  const [serverError, setServerError] = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const { verifyOtp, isVerifyingOtp, requestOtp, isRequestingOtp } = useAuthMutation();
 
@@ -43,6 +44,7 @@ export function OtpVerifyForm({ contact, method, onSuccess, onBack }: OtpVerifyF
   }, [countdown]);
 
   const handleChange = (index: number, value: string) => {
+    if (serverError) setServerError(null);
     const digit = value.replace(/\D/g, '').slice(-1);
     const updated = [...digits];
     updated[index] = digit;
@@ -58,6 +60,7 @@ export function OtpVerifyForm({ contact, method, onSuccess, onBack }: OtpVerifyF
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
+    if (serverError) setServerError(null);
     const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
     const updated = Array(OTP_LENGTH).fill('');
     pasted.split('').forEach((char, i) => { updated[i] = char; });
@@ -68,24 +71,47 @@ export function OtpVerifyForm({ contact, method, onSuccess, onBack }: OtpVerifyF
 
   const handleSubmit = useCallback(() => {
     if (!isComplete) return;
+    setServerError(null);
     const payload = method === 'phone' ? { phone: contact, code: otp } : { email: contact, code: otp };
     verifyOtp(payload, {
       onSuccess: async () => {
         await commitOtpVerifiedAction(contact);
         onSuccess();
       },
+      onError: (err: Error) => {
+        setServerError(err.message || 'Invalid or expired verification code.');
+      },
     });
   }, [isComplete, method, contact, otp, verifyOtp, onSuccess]);
 
   const handleResend = () => {
+    setServerError(null);
     const payload = method === 'phone' ? { phone: contact } : { email: contact };
     requestOtp(payload, {
       onSuccess: () => setCountdown(RESEND_SECONDS),
+      onError: (err: Error) => setServerError(err.message || 'Failed to resend code.'),
     });
   };
 
   return (
     <div className="space-y-6">
+      {/* Inline server error */}
+      {serverError && (
+        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-800">Verification failed</p>
+            <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setServerError(null)}
+            className="text-red-400 hover:text-red-600"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* Masked contact */}
       <div className="flex items-center gap-2 px-4 py-3 bg-zinc-100 border border-zinc-200">
@@ -112,7 +138,7 @@ export function OtpVerifyForm({ contact, method, onSuccess, onBack }: OtpVerifyF
               className={`
                 w-full aspect-square text-center text-lg font-bold bg-white border
                 text-zinc-900 outline-none transition-colors duration-150
-                ${digit ? 'border-amber-500 bg-amber-50' : 'border-zinc-300'}
+                ${serverError ? 'border-red-400 bg-red-50' : digit ? 'border-amber-500 bg-amber-50' : 'border-zinc-300'}
                 focus:border-amber-500
               `}
             />

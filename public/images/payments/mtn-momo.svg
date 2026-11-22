@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48" fill="none">
+  <rect width="160" height="48" rx="4" fill="#FFCC00"/>
+  <!-- MTN Oval -->
+  <g transform="translate(10, 10)">
+    <ellipse cx="26" cy="14" rx="22" ry="12" fill="none" stroke="#000000" stroke-width="2.5"/>
+    <text x="26" y="18.5" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="900" font-style="italic" fill="#000000" text-anchor="middle" letter-spacing="0.5">MTN</text>
+  </g>
+  <!-- MoMo text -->
+  <g transform="translate(68, 12)">
+    <text x="0" y="20" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="900" fill="#002B49">Mo</text>
+    <text x="34" y="20" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="900" fill="#0085CA">Mo</text>
+  </g>
+</svg>

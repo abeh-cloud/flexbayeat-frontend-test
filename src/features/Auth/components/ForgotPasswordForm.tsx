@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Loader2, Phone, Mail } from 'lucide-react';
+import { ArrowRight, Loader2, Phone, Mail, AlertCircle, X } from 'lucide-react';
 import { useAuthMutation } from '../hooks/useAuthMutation';
 
 type Method = 'phone' | 'email';
@@ -26,21 +26,32 @@ interface ForgotPasswordFormProps {
 
 export function ForgotPasswordForm({ onSuccess }: ForgotPasswordFormProps) {
   const [method, setMethod] = useState<Method>('email');
+  const [serverError, setServerError] = useState<string | null>(null);
   const { forgotPassword, isForgotLoading } = useAuthMutation();
 
   const phoneForm = useForm<PhoneValues>({ resolver: zodResolver(schemas.phone) });
   const emailForm = useForm<EmailValues>({ resolver: zodResolver(schemas.email) });
 
   const handlePhone = (v: PhoneValues) => {
-    forgotPassword({ phone: v.phone }, {
-      onSuccess: () => onSuccess(v.phone),
-    });
+    setServerError(null);
+    forgotPassword(
+      { phone: v.phone },
+      {
+        onSuccess: () => onSuccess(v.phone),
+        onError: (err: Error) => setServerError(err.message || 'Failed to send reset link.'),
+      }
+    );
   };
 
   const handleEmail = (v: EmailValues) => {
-    forgotPassword({ email: v.email }, {
-      onSuccess: () => onSuccess(v.email),
-    });
+    setServerError(null);
+    forgotPassword(
+      { email: v.email },
+      {
+        onSuccess: () => onSuccess(v.email),
+        onError: (err: Error) => setServerError(err.message || 'Failed to send reset link.'),
+      }
+    );
   };
 
   const SubmitBtn = (
@@ -57,6 +68,23 @@ export function ForgotPasswordForm({ onSuccess }: ForgotPasswordFormProps) {
 
   return (
     <div className="space-y-5">
+      {/* Inline server error */}
+      {serverError && (
+        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-800">Request failed</p>
+            <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setServerError(null)}
+            className="text-red-400 hover:text-red-600"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* Method toggle */}
       <div className="space-y-1.5">
@@ -66,7 +94,10 @@ export function ForgotPasswordForm({ onSuccess }: ForgotPasswordFormProps) {
             <button
               key={m}
               type="button"
-              onClick={() => setMethod(m)}
+              onClick={() => {
+                setMethod(m);
+                setServerError(null);
+              }}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-semibold uppercase tracking-wide transition-colors duration-150 ${method === m ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-500 hover:text-zinc-800'}`}
             >
               {m === 'phone' ? <Phone size={13} /> : <Mail size={13} />}

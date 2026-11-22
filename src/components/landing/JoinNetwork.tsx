@@ -17,7 +17,7 @@ const JoinNetwork: React.FC = () => {
           <div className="order-1 lg:order-1 lg:col-span-6 w-full max-w-md lg:max-w-full mx-auto select-none">
             <div className=" aspect-[4/3] flex items-center justify-center border border-neutral-200/60 rounded-[2px]  group">
               <img 
-                src="/images/join/merchant-showcase.png" 
+                src="/images/merchant.webp" 
                 alt="Partner as a Kitchen Merchant" 
                 className="w-full h-full object-cover filter drop-shadow-[0_8px_20px_rgba(0,0,0,0.04)] transform transition-transform duration-300"
                 loading="lazy"

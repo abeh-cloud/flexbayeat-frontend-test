@@ -4,7 +4,7 @@ import { io, Socket } from 'socket.io-client';
 let socket: Socket | null = null;
 
 const getSocketUrl = (): string => {
-  const envUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://3.250.40.253:5000';
+  const envUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://3.251.63.249:5000';
   if (typeof window !== 'undefined' && window.location.protocol === 'https:' && envUrl.startsWith('http://')) {
     // If loaded over HTTPS, attempt HTTPS scheme for socket handshake to avoid browser Mixed Content block
     return envUrl.replace(/^http:/, 'https:');

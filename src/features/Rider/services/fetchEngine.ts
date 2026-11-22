@@ -1,7 +1,7 @@
 // src/features/Rider/services/fetchEngine.ts
-import { api } from '@/lib/api';
-import { API_ROUTES } from '@/lib/endpoints';
-const dev = process.env.NODE_ENV === 'development';
+import { api } from "@/lib/api";
+import { API_ROUTES } from "@/lib/endpoints";
+const dev = process.env.NODE_ENV === "development";
 import type {
   RiderProfile,
   RiderProfilePayload,
@@ -21,7 +21,7 @@ import type {
   RequestPayoutPayload,
   ReportIssuePayload,
   HeatmapCell,
-} from '../types';
+} from "../types";
 
 // ── Multipart helper ────────────────────────────────────────────────────────
 /** Wraps payload in FormData when it contains a File, otherwise returns as-is. */
@@ -42,10 +42,15 @@ export const riderFetchEngine = {
     return res.data;
   },
 
-  createProfile: async (payload: RiderProfilePayload): Promise<RiderProfile> => {
+  createProfile: async (
+    payload: RiderProfilePayload,
+  ): Promise<RiderProfile> => {
     const res = await api.post<RiderProfile>(
       API_ROUTES.rider.profile,
-      payload,
+      toFormData(payload),
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
     );
     return res.data;
   },
@@ -92,10 +97,7 @@ export const riderFetchEngine = {
     id: string,
     payload: DeclineDeliveryDto,
   ): Promise<DeliveryActionResponse> => {
-    const res = await api.post(
-      API_ROUTES.rider.declineDelivery(id),
-      payload,
-    );
+    const res = await api.post(API_ROUTES.rider.declineDelivery(id), payload);
     return res.data;
   },
 
@@ -176,19 +178,24 @@ export const riderFetchEngine = {
     radiusKm?: number;
     gridResolution?: number;
   }): Promise<HeatmapCell[]> => {
-    const res = await api.get<HeatmapCell[]>(
-      API_ROUTES.rider.demandHeatmap,
-      { params },
-    );
-    if (dev) console.log('[DemandHeatmap] raw response:', JSON.stringify(res.data, null, 2));
+    const res = await api.get<HeatmapCell[]>(API_ROUTES.rider.demandHeatmap, {
+      params,
+    });
+    if (dev)
+      console.log(
+        "[DemandHeatmap] raw response:",
+        JSON.stringify(res.data, null, 2),
+      );
     if (!res.data) return [];
     const raw = Array.isArray(res.data) ? res.data : [res.data];
     // Normalise: API returns latitude/longitude, orderCount, level, radiusMeters
-    return raw.map((c: any) => ({
-      lat: Number(c.latitude ?? c.lat ?? 0),
-      lng: Number(c.longitude ?? c.lng ?? 0),
-      count: Number(c.orderCount ?? c.count ?? 0),
-      demandLevel: Number(c.level ?? c.demandLevel ?? 1) as 1|2|3|4,
-    })).filter((c) => isFinite(c.lat) && isFinite(c.lng));
+    return raw
+      .map((c: any) => ({
+        lat: Number(c.latitude ?? c.lat ?? 0),
+        lng: Number(c.longitude ?? c.lng ?? 0),
+        count: Number(c.orderCount ?? c.count ?? 0),
+        demandLevel: Number(c.level ?? c.demandLevel ?? 1) as 1 | 2 | 3 | 4,
+      }))
+      .filter((c) => isFinite(c.lat) && isFinite(c.lng));
   },
 };

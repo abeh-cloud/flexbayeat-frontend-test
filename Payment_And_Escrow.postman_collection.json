@@ -1,0 +1,647 @@
+{
+  "info": {
+    "_postman_id": "c1f7a012-98ab-4ec5-9988-payment-escrow-single-folder",
+    "name": "Payment & Escrow System",
+    "description": "Payment & Escrow System folder for Flexbay Eat (Fapshi Mobile Money & Orange Money, Escrow, Refunds, Payouts, Admin Dashboard).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Initiate Payment (Fapshi Direct Pay / Hosted Fallback)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"phone\": \"670000000\",\n  \"method\": \"MTN_MOBILE_MONEY\",\n  \"channel\": \"FAPSHI\",\n  \"locale\": \"fr\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/initiate",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "initiate"]
+        },
+        "description": "Initiates payment via Fapshi. If phone is a 9-digit Cameroon number (e.g. 670000000 or 690000000), it triggers an instant USSD PIN prompt on customer phone. Falls back to hosted checkout link if needed."
+      },
+      "response": []
+    },
+    {
+      "name": "Initiate MoMo Quick Push",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"phone\": \"670000000\",\n  \"paymentMethod\": \"MTN_MOBILE_MONEY\",\n  \"locale\": \"fr\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/initiate-momo",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "initiate-momo"]
+        },
+        "description": "Convenience endpoint for instant MTN Mobile Money or Orange Money push."
+      },
+      "response": []
+    },
+    {
+      "name": "Retry Failed Payment (Max 3 retries)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"670000000\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/orders/{{orderId}}/retry",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "orders", "{{orderId}}", "retry"]
+        },
+        "description": "Retries a failed payment attempt up to a strict limit of 3 retries (REQ-BUY-7.5, REQ-PAY-1.6)."
+      },
+      "response": []
+    },
+    {
+      "name": "Check Payment Status (GET Active Polling)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/status/{{orderId}}",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "status", "{{orderId}}"]
+        },
+        "description": "Proactively queries the Fapshi payment-status API to reconcile and verify payment status. Ideal for local dev or when webhooks are delayed."
+      },
+      "response": []
+    },
+    {
+      "name": "Verify Payment Status (POST Variant)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/verify/{{orderId}}",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "verify", "{{orderId}}"]
+        },
+        "description": "Reconciles payment directly with Fapshi API via POST request."
+      },
+      "response": []
+    },
+    {
+      "name": "Fapshi Webhook (SUCCESSFUL Payment)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-wh-secret",
+            "value": "{{fapshiWebhookSecret}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"transId\": \"FAK_TRANS_SUCCESS_9999\",\n  \"externalId\": \"{{orderId}}\",\n  \"status\": \"SUCCESSFUL\",\n  \"amount\": 5150,\n  \"medium\": \"mobile money\",\n  \"financialTransactionId\": \"FIN-MOMO-882211\",\n  \"payerName\": \"John Doe\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/webhook/fapshi",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "webhook", "fapshi"]
+        },
+        "description": "Simulates Fapshi callback on successful payment. Confirms payment, puts funds in escrow (HELD), sends receipt, and emits WebSockets."
+      },
+      "response": []
+    },
+    {
+      "name": "Fapshi Webhook (FAILED Payment)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-wh-secret",
+            "value": "{{fapshiWebhookSecret}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"transId\": \"FAK_TRANS_FAILED_0001\",\n  \"externalId\": \"{{orderId}}\",\n  \"status\": \"FAILED\",\n  \"amount\": 5150,\n  \"medium\": \"mobile money\",\n  \"financialTransactionId\": \"FIN-MOMO-ERR-001\",\n  \"payerName\": \"John Doe\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/webhook/fapshi",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "webhook", "fapshi"]
+        },
+        "description": "Simulates Fapshi callback on failed or expired payment."
+      },
+      "response": []
+    },
+    {
+      "name": "Unified Webhook Endpoint",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-wh-secret",
+            "value": "{{fapshiWebhookSecret}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"transId\": \"FAK_TRANS_9999\",\n  \"externalId\": \"{{orderId}}\",\n  \"status\": \"SUCCESSFUL\",\n  \"amount\": 5150\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/webhook",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "webhook"]
+        },
+        "description": "Generic webhook receiver endpoint."
+      },
+      "response": []
+    },
+    {
+      "name": "Buyer Confirm Delivery (Early Escrow Release)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"notes\": \"Food arrived hot and fresh, confirmed received!\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/orders/{{orderId}}/confirm-delivery",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "orders", "{{orderId}}", "confirm-delivery"]
+        },
+        "description": "Customer confirms delivery received. Immediately releases escrow funds to vendor and rider wallets without waiting for 48-hour window."
+      },
+      "response": []
+    },
+    {
+      "name": "Buyer 2-Minute Cancellation (Auto Refund)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{buyerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Placed order by mistake, cancelling immediately.\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/orders/{{orderId}}/cancel",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "orders", "{{orderId}}", "cancel"]
+        },
+        "description": "Cancels order within 2 minutes of placement. If payment was already completed, automatically triggers a full escrow refund (REQ-BUY-6.7)."
+      },
+      "response": []
+    },
+    {
+      "name": "Get Order Payments & Escrow Ledger",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{authToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/order/{{orderId}}",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "order", "{{orderId}}"]
+        },
+        "description": "Retrieves the payment record, attempts, payment logs, and escrow state for an order (REQ-PAY-6)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Escrow Dashboard (Balance & Locked Funds)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/admin/escrow?page=1&limit=20",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "admin", "escrow"],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            },
+            {
+              "key": "status",
+              "value": "HELD",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "Admin overview of total held escrow balance, released funds, refunded escrow, and active locked orders (REQ-ADM-5.6)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Audit Log (All Platform Payments)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/admin/all?page=1&limit=20",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "admin", "all"],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            },
+            {
+              "key": "status",
+              "value": "SUCCESS",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "Paginated audit trail of all platform payments and attempts (REQ-ADM-5.1)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Refund Order (Full or Partial)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 2500,\n  \"reason\": \"Wrong order item delivered, customer compensated.\",\n  \"isFullRefund\": false,\n  \"locale\": \"fr\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/orders/{{orderId}}/refund",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "orders", "{{orderId}}", "refund"]
+        },
+        "description": "Admin triggers a manual full or partial refund deducted from escrow before releasing vendor funds (REQ-PAY-5.1 - REQ-PAY-5.5)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Manual Mark as Paid Override",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"MTN_MOBILE_MONEY\",\n  \"transactionReference\": \"CASH-DESK-2026-001\",\n  \"notes\": \"Manual cash settlement at store counter\",\n  \"locale\": \"fr\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/order/{{orderId}}/manual-override",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "order", "{{orderId}}", "manual-override"]
+        },
+        "description": "Manual payment override for cash desk clearing or missed webhooks."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin View Payout Queue & History",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/admin/payouts?type=vendor&status=PENDING&page=1&limit=20",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "admin", "payouts"],
+          "query": [
+            {
+              "key": "type",
+              "value": "vendor"
+            },
+            {
+              "key": "status",
+              "value": "PENDING"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "Admin views pending and completed payout queue for vendors and riders (REQ-ADM-5.2, REQ-ADM-5.3)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Process / Disburse Payout",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payoutId\": \"{{payoutId}}\",\n  \"gatewayRef\": \"MOMO-DISBURSE-998822\",\n  \"notes\": \"Disbursed via MTN Mobile Money API\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/admin/payouts/process",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "admin", "payouts", "process"]
+        },
+        "description": "Admin triggers payout disbursement and updates wallet balances (REQ-ADM-5.5)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Financial Reconciliation Report (JSON)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/admin/reconciliation?format=json",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "admin", "reconciliation"],
+          "query": [
+            {
+              "key": "format",
+              "value": "json"
+            },
+            {
+              "key": "startDate",
+              "value": "2026-01-01",
+              "disabled": true
+            },
+            {
+              "key": "endDate",
+              "value": "2026-12-31",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "Generates aggregate financial report with payments volume, escrow held, payouts, refunds, and net margin (REQ-ADM-5.4)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Financial Reconciliation Report (CSV Export)",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/payments/admin/reconciliation?format=csv",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "admin", "reconciliation"],
+          "query": [
+            {
+              "key": "format",
+              "value": "csv"
+            }
+          ]
+        },
+        "description": "Downloads financial reconciliation as a CSV spreadsheet (REQ-ADM-5.4)."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Resolve Failed Payment",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{adminToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"retry\",\n  \"note\": \"Customer verified sufficient balance, re-pushing payment\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/payments/admin/payments/{{paymentId}}/resolve",
+          "host": ["{{base_url}}"],
+          "path": ["payments", "admin", "payments", "{{paymentId}}", "resolve"]
+        },
+        "description": "Admin resolves failed payments (actions: retry, mark_resolved, cancel) (REQ-ADM-5.7)."
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "ORD-1718000000",
+      "type": "string"
+    },
+    {
+      "key": "paymentId",
+      "value": "payment-uuid",
+      "type": "string"
+    },
+    {
+      "key": "payoutId",
+      "value": "payout-uuid",
+      "type": "string"
+    },
+    {
+      "key": "fapshiWebhookSecret",
+      "value": "flexbay_fapshi_secret_2026",
+      "type": "string"
+    },
+    {
+      "key": "buyerToken",
+      "value": "YOUR_BUYER_JWT_ACCESS_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "YOUR_ADMIN_JWT_ACCESS_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "YOUR_JWT_ACCESS_TOKEN",
+      "type": "string"
+    }
+  ]
+}

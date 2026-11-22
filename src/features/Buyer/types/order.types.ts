@@ -35,6 +35,7 @@ export interface OrderDeliveryAddress {
   longitude: number;
   deliveryInstructions: string;
   isDefault: boolean;
+  phone?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -81,6 +82,7 @@ export interface OrderRiderInfo {
   averageRating?: string;
   totalReviews?: number;
   backgroundCheckDone?: boolean;
+  isLocationEnabled?: boolean;
 }
 
 export interface Order {
@@ -92,6 +94,7 @@ export interface Order {
   riderProfileId: string | null;
   promoCodeId: string | null;
   status: OrderStatus;
+  paymentStatus?: string | null;
   subtotal: string;
   deliveryFee: string;
   serviceFee: string;
@@ -123,6 +126,10 @@ export interface Order {
     deliveryOtpVerified?: boolean;
     riderPayout?: string;
     status?: string;
+    pickupLatitude?: number | null;
+    pickupLongitude?: number | null;
+    dropLatitude?: number | null;
+    dropLongitude?: number | null;
   } | null;
 }
 

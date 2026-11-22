@@ -48,7 +48,7 @@ export function LogoutConfirmModal({
           {/* Body */}
           <div className="px-6 py-5">
             <p className="text-sm text-zinc-500 font-medium leading-relaxed">
-              Are you sure you want to sign out of your SitekEats account?
+              Are you sure you want to sign out of your FlexbayEats account?
             </p>
           </div>
 

@@ -1,15 +1,26 @@
 // src/features/Rider/components/RiderTopbar.tsx
-'use client';
-import React, { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { Menu, LogOut, Power, PowerOff, User, Settings, DollarSign, ChevronDown, Bike, Bell } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useRiderProfileQuery } from '../hooks/useRiderProfileQuery';
-import { useRiderMutation } from '../hooks/useRiderMutation';
-import { useAuthMutation } from '@/features/Auth/hooks/useAuthMutation';
-import { AvailabilityToggleModal } from './AvailabilityToggleModal';
-import { LogoutConfirmModal } from './LogoutConfirmModal';
-import type { GpsStatus } from '../hooks/useRiderLocation';
+"use client";
+import React, { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Menu,
+  LogOut,
+  Power,
+  PowerOff,
+  User,
+  Settings,
+  DollarSign,
+  ChevronDown,
+  Bike,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useRiderProfileQuery } from "../hooks/useRiderProfileQuery";
+import { useRiderMutation } from "../hooks/useRiderMutation";
+import { useAuthMutation } from "@/features/Auth/hooks/useAuthMutation";
+import { AvailabilityToggleModal } from "./AvailabilityToggleModal";
+import { LogoutConfirmModal } from "./LogoutConfirmModal";
+import { NotificationDropdown } from "@/features/Notification/components/NotificationDropdown";
+import type { GpsStatus } from "../hooks/useRiderLocation";
 
 interface TopbarProps {
   pageTitle: string;
@@ -18,20 +29,24 @@ interface TopbarProps {
 }
 
 const GPS_DOT: Record<GpsStatus, { color: string; label: string }> = {
-  tracking: { color: 'bg-emerald-500', label: 'GPS active' },
-  idle: { color: 'bg-zinc-300', label: 'GPS idle' },
-  error: { color: 'bg-red-400', label: 'GPS error' },
-  denied: { color: 'bg-red-400', label: 'GPS denied' },
-  unsupported: { color: 'bg-zinc-300', label: 'GPS unavailable' },
+  tracking: { color: "bg-emerald-500", label: "GPS active" },
+  idle: { color: "bg-zinc-300", label: "GPS idle" },
+  error: { color: "bg-red-400", label: "GPS error" },
+  denied: { color: "bg-red-400", label: "GPS denied" },
+  unsupported: { color: "bg-zinc-300", label: "GPS unavailable" },
 };
 
 const DROPDOWN_LINKS = [
-  { label: 'Profile', href: '/rider/dashboard/profile', icon: User },
-  { label: 'Earnings', href: '/rider/dashboard/earnings', icon: DollarSign },
-  { label: 'Settings', href: '/rider/dashboard/settings', icon: Settings },
+  { label: "Profile", href: "/rider/dashboard/profile", icon: User },
+  { label: "Earnings", href: "/rider/dashboard/earnings", icon: DollarSign },
+  { label: "Settings", href: "/rider/dashboard/settings", icon: Settings },
 ] as const;
 
-export function RiderTopbar({ pageTitle, onMenuClick, gpsStatus }: TopbarProps) {
+export function RiderTopbar({
+  pageTitle,
+  onMenuClick,
+  gpsStatus,
+}: TopbarProps) {
   const router = useRouter();
   const { riderProfile } = useRiderProfileQuery();
   const { toggleAvailability, isTogglingAvailability } = useRiderMutation();
@@ -42,40 +57,44 @@ export function RiderTopbar({ pageTitle, onMenuClick, gpsStatus }: TopbarProps) 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const isActive = riderProfile?.status === 'ACTIVE';
+  const isActive = riderProfile?.status === "ACTIVE";
 
   // ── Profile helpers ──────────────────────────────────────────────────────────
   const user = riderProfile?.user;
-  const firstName = user?.firstName || '';
-  const lastName = user?.lastName || '';
-  const email = user?.email || '';
-  const avatarUrl = user?.avatarUrl || '';
+  const firstName = user?.firstName || "";
+  const lastName = user?.lastName || "";
+  const email = user?.email || "";
+  const avatarUrl = user?.avatarUrl || "";
 
   const gps = GPS_DOT[gpsStatus];
 
-const getInitials = () => {
+  const getInitials = () => {
     if (firstName && lastName) {
       return `${firstName[0]}${lastName[0]}`.toUpperCase();
     }
     if (firstName) return firstName[0].toUpperCase();
     if (email) return email[0].toUpperCase();
-    return '?';
+    return "?";
   };
 
-  const displayName = firstName && lastName
-    ? `${firstName} ${lastName}`
-    : firstName || email?.split('@')[0] || 'Rider';
+  const displayName =
+    firstName && lastName
+      ? `${firstName} ${lastName}`
+      : firstName || email?.split("@")[0] || "Rider";
 
   // ── Close dropdown on outside click ──────────────────────────────────────────
   useEffect(() => {
     if (!dropdownOpen) return;
     const handler = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
         setDropdownOpen(false);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
   }, [dropdownOpen]);
 
   return (
@@ -101,24 +120,22 @@ const getInitials = () => {
             onClick={() => setShowAvailModal(true)}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors border ${
               isActive
-                ? 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'
-                : 'bg-zinc-100 text-zinc-500 border-zinc-200 hover:bg-zinc-200'
+                ? "bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100"
+                : "bg-zinc-100 text-zinc-500 border-zinc-200 hover:bg-zinc-200"
             }`}
-            title={isActive ? 'Active — tap to go inactive' : 'Inactive — tap to go active'}
+            title={
+              isActive
+                ? "Active — tap to go inactive"
+                : "Inactive — tap to go active"
+            }
           >
             {isActive ? <Power size={11} /> : <PowerOff size={11} />}
-            <span className="hidden sm:inline">{isActive ? 'Active' : 'Inactive'}</span>
+            <span className="hidden sm:inline">
+              {isActive ? "Active" : "Inactive"}
+            </span>
           </button>
 
-          {/* Notifications */}
-          <button
-            onClick={() => {}}
-            className="relative p-1.5 text-zinc-400 hover:text-zinc-600 hover:bg-zinc-50 transition-colors rounded-[3px]"
-            title="Notifications"
-          >
-            <Bell size={16} />
-            <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white" />
-          </button>
+          <NotificationDropdown href="/rider/dashboard/notifications" />
 
           {/* Profile Avatar / Dropdown Trigger */}
           <div className="relative" ref={dropdownRef}>
@@ -144,7 +161,7 @@ const getInitials = () => {
               </span> */}
               <ChevronDown
                 size={12}
-                className={`text-zinc-400 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}
+                className={`text-zinc-400 transition-transform ${dropdownOpen ? "rotate-180" : ""}`}
               />
             </button>
 
@@ -179,7 +196,7 @@ const getInitials = () => {
                           {displayName}
                         </p>
                         <p className="text-[11px] text-zinc-400 truncate">
-                          {email || 'Rider'}
+                          {email || "Rider"}
                         </p>
                       </div>
                     </div>
@@ -187,11 +204,15 @@ const getInitials = () => {
                       <div className="mt-2 flex items-center gap-1.5 text-[10px] text-zinc-400">
                         <Bike size={10} />
                         <span>{riderProfile.vehiclePlate}</span>
-                        {riderProfile.vehicleModel && <span>· {riderProfile.vehicleModel}</span>}
+                        {riderProfile.vehicleModel && (
+                          <span>· {riderProfile.vehicleModel}</span>
+                        )}
                       </div>
                     )}
                     <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-zinc-400">
-                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${gps.color} shrink-0`} />
+                      <span
+                        className={`inline-block w-1.5 h-1.5 rounded-full ${gps.color} shrink-0`}
+                      />
                       <span>{gps.label}</span>
                     </div>
                   </div>
@@ -201,10 +222,16 @@ const getInitials = () => {
                     {DROPDOWN_LINKS.map((link) => (
                       <button
                         key={link.href}
-                        onClick={() => { setDropdownOpen(false); router.push(link.href); }}
+                        onClick={() => {
+                          setDropdownOpen(false);
+                          router.push(link.href);
+                        }}
                         className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs text-zinc-600 hover:bg-zinc-50 hover:text-zinc-800 transition-colors text-left"
                       >
-                        <link.icon size={14} className="text-zinc-400 shrink-0" />
+                        <link.icon
+                          size={14}
+                          className="text-zinc-400 shrink-0"
+                        />
                         {link.label}
                       </button>
                     ))}
@@ -216,7 +243,10 @@ const getInitials = () => {
                   {/* Logout */}
                   <div className="py-1">
                     <button
-                      onClick={() => { setDropdownOpen(false); setShowLogoutModal(true); }}
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        setShowLogoutModal(true);
+                      }}
                       className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs text-red-600 hover:bg-red-50 transition-colors text-left"
                     >
                       <LogOut size={14} className="text-red-400 shrink-0" />
@@ -238,7 +268,7 @@ const getInitials = () => {
           toggleAvailability();
           setShowAvailModal(false);
         }}
-        currentStatus={riderProfile?.status ?? 'INACTIVE'}
+        currentStatus={riderProfile?.status ?? "INACTIVE"}
         isPending={isTogglingAvailability}
       />
 

@@ -166,18 +166,12 @@ if (role === 'BUYER') {
     },
     onError: (error: Error) => {
       if (dev) console.error("[signIn]", error);
-      if (error.message.includes("Access")) {
-        toast.error("Credentials do not match", {
-          description:
-            "Please check your email/phone and password and try again.",
-          duration: 10000,
-        });
-      } else {
-        toast.error("An unexpected error occurred", {
-          description: "Please try again later.",
-          duration: 10000,
-        });
-      }
+      toast.error("Sign in failed", {
+        description:
+          error.message ||
+          "Please check your email/phone and password and try again.",
+        duration: 6000,
+      });
     },
   });
 
@@ -302,6 +296,7 @@ if (role === 'BUYER') {
     isSigningUp: signUpMutation.isPending,
 
     signIn: signInMutation.mutate,
+    signInAsync: signInMutation.mutateAsync,
     isSigningIn: signInMutation.isPending,
 
     updateProfile: updateProfileMutation.mutate,

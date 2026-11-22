@@ -11,13 +11,19 @@ export default function RiderCompleteRegistrationPage() {
   const router = useRouter();
   const { createRiderProfileAsync, isCreatingRiderProfile } = useRiderMutation();
   const [submitted, setSubmitted] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const handleSuccess = async (payload: RiderProfilePayload) => {
-    await createRiderProfileAsync(payload);
-    setSubmitted(true);
-    setTimeout(() => {
-      router.replace('/rider/dashboard');
-    }, 5000);
+    setServerError(null);
+    try {
+      await createRiderProfileAsync(payload);
+      setSubmitted(true);
+      setTimeout(() => {
+        router.replace('/rider/dashboard');
+      }, 5000);
+    } catch (err: any) {
+      setServerError(err?.message || 'Failed to submit registration. Please check your details and try again.');
+    }
   };
 
   // ── Success screen ─────────────────────────────────────────────────────────
@@ -81,6 +87,7 @@ export default function RiderCompleteRegistrationPage() {
           <RiderRegistrationForm
             onSuccess={handleSuccess}
             isLoading={isCreatingRiderProfile}
+            serverError={serverError}
           />
         </div>
       </div>

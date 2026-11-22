@@ -15,11 +15,11 @@ export function useCartMutation() {
   const updateMutation = useMutation({
     mutationFn: (payload: UpdateCartPayload) => cartFetchEngine.updateCartItem(payload),
     onSuccess: (_, variables) => {
-      // if (variables.quantity === 0) {
-      //   toast.success('Item removed from cart', { duration: 3000 });
-      // } else {
-      //   toast.success('Cart updated', { duration: 3000 });
-      // }
+      if (variables.quantity === 0) {
+        toast.success('Item removed from cart', { duration: 3000 });
+      } else {
+        toast.success('Cart updated', { duration: 3000 });
+      }
       invalidate();
     },
     onError: (error: Error) => {

@@ -47,8 +47,14 @@ export function useRiderMutation() {
   const updateProfileMutation = useMutation({
     mutationFn: (payload: UpdateRiderProfilePayload) =>
       riderFetchEngine.updateProfile(payload),
-    onSuccess: () => {
-      toast.success('Profile updated', { duration: 4000 });
+    onSuccess: (_, variables) => {
+      if (variables.status === 'ACTIVE') {
+        toast.success('You are now online and ready for deliveries', { duration: 4000 });
+      } else if (variables.status === 'INACTIVE') {
+        toast.success('You are now offline', { duration: 4000 });
+      } else {
+        toast.success('Profile updated', { duration: 4000 });
+      }
       invalidateProfile();
     },
     onError: (error: Error) => {

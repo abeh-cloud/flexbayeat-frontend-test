@@ -12,11 +12,6 @@ export function useOrderMutation() {
 
   const checkoutMutation = useMutation({
     mutationFn: (payload: CheckoutPayload) => orderFetchEngine.checkout(payload),
-    onSuccess: () => {
-      toast.success('Order placed', { duration: 4000 });
-      queryClient.invalidateQueries({ queryKey: ['cart'] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    },
     onError: (error: Error) => {
       if (dev) console.error('[checkout]', error);
       toast.error('Checkout failed', { description: error.message, duration: 6000 });

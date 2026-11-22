@@ -2,8 +2,9 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Menu, Bell, ChevronDown, LogOut, Settings, User } from "lucide-react";
+import { Menu, ChevronDown, LogOut, Settings, User } from "lucide-react";
 import { useAuthMutation } from "@/features/Auth/hooks/useAuthMutation";
+import { NotificationDropdown } from "@/features/Notification/components/NotificationDropdown";
 
 interface TopbarProps {
   adminRole?: string;
@@ -42,12 +43,7 @@ export function Topbar({ adminRole, onMenuClick, pageTitle }: TopbarProps) {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <button
-          title="Notifications"
-          className="p-2 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors relative"
-        >
-          <Bell size={17} />
-        </button>
+        <NotificationDropdown href="/admin/dashboard/notifications" />
 
         <div className="relative" ref={menuRef}>
           <button

@@ -12,17 +12,23 @@ export default function VendorCompleteRegistrationPage() {
   const router = useRouter();
   const { createVendorProfileAsync, isCreatingVendorProfile } = useVendorMutation();
   const [submitted, setSubmitted] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const handleSuccess = async (payload: VendorProfilePayload) => {
-    await createVendorProfileAsync(payload);
-    setSubmitted(true);
-    toast.success('Registration submitted', {
-      description: 'Your application has been submitted successfully.',
-      duration: 4000,
-    });
-    setTimeout(() => {
-      router.replace('/vendor/dashboard');
-    }, 0);
+    setServerError(null);
+    try {
+      await createVendorProfileAsync(payload);
+      setSubmitted(true);
+      toast.success('Registration submitted', {
+        description: 'Your application has been submitted successfully.',
+        duration: 4000,
+      });
+      setTimeout(() => {
+        router.replace('/vendor/dashboard');
+      }, 0);
+    } catch (err: any) {
+      setServerError(err?.message || 'Failed to submit registration. Please check your details and try again.');
+    }
   };
 
   // ── Success screen ─────────────────────────────────────────────────────────
@@ -86,6 +92,7 @@ export default function VendorCompleteRegistrationPage() {
           <VendorRegistrationForm
             onSuccess={handleSuccess}
             isLoading={isCreatingVendorProfile}
+            serverError={serverError}
           />
         </div>
       </div>

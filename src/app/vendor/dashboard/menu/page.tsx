@@ -87,7 +87,45 @@ function VendorMenuPageInner() {
 
   const [categoryModal, setCategoryModal] = useState<{ open: boolean, editing: MenuCategory | null }>({ open: false, editing: null });
   const [itemDrawer, setItemDrawer] = useState<{ open: boolean, editing: MenuItem | null }>({ open: false, editing: null });
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [itemError, setItemError] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false); // New state for mobile sidebar
+
+  const handleCategorySubmit = (payload: CreateCategoryPayload) => {
+    setCategoryError(null);
+    if (categoryModal.editing) {
+      updateCategory(
+        { id: categoryModal.editing.id, payload },
+        {
+          onSuccess: () => setCategoryModal({ open: false, editing: null }),
+          onError: (err: Error) => setCategoryError(err.message || 'Failed to update category.'),
+        }
+      );
+    } else {
+      createCategory(payload, {
+        onSuccess: () => setCategoryModal({ open: false, editing: null }),
+        onError: (err: Error) => setCategoryError(err.message || 'Failed to create category.'),
+      });
+    }
+  };
+
+  const handleItemSubmit = (payload: CreateMenuItemPayload) => {
+    setItemError(null);
+    if (itemDrawer.editing) {
+      updateItem(
+        { id: itemDrawer.editing.id, payload },
+        {
+          onSuccess: () => setItemDrawer({ open: false, editing: null }),
+          onError: (err: Error) => setItemError(err.message || 'Failed to update item.'),
+        }
+      );
+    } else {
+      createItem(payload, {
+        onSuccess: () => setItemDrawer({ open: false, editing: null }),
+        onError: (err: Error) => setItemError(err.message || 'Failed to add item.'),
+      });
+    }
+  };
 
   useEffect(() => {
     if (categories.length > 0 && !activeCategoryId) {
@@ -178,17 +216,29 @@ function VendorMenuPageInner() {
         )}
       </main>
       
-      <CategoryModal isOpen={categoryModal.open} onClose={() => setCategoryModal({ open: false, editing: null })}
-        onSubmit={categoryModal.editing ? (p) => updateCategory({id: categoryModal.editing!.id, payload: p}) : createCategory}
+      <CategoryModal
+        isOpen={categoryModal.open}
+        onClose={() => {
+          setCategoryError(null);
+          setCategoryModal({ open: false, editing: null });
+        }}
+        onSubmit={handleCategorySubmit}
         isLoading={isCreatingCategory || isUpdatingCategory}
         editingCategory={categoryModal.editing}
+        serverError={categoryError}
       />
-      <ItemDrawer isOpen={itemDrawer.open} onClose={() => setItemDrawer({ open: false, editing: null })}
-        onSubmit={itemDrawer.editing ? (p) => updateItem({id: itemDrawer.editing!.id, payload: p}) : createItem}
+      <ItemDrawer
+        isOpen={itemDrawer.open}
+        onClose={() => {
+          setItemError(null);
+          setItemDrawer({ open: false, editing: null });
+        }}
+        onSubmit={handleItemSubmit}
         isLoading={isCreatingItem || isUpdatingItem}
         categories={categories}
         editingItem={itemDrawer.editing}
         defaultCategoryId={activeCategory?.id ?? undefined}
+        serverError={itemError}
       />
     </div>
   );

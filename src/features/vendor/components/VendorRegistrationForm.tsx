@@ -13,6 +13,7 @@ import {
   Upload,
   FileText,
   ImageIcon,
+  AlertCircle,
 } from "lucide-react";
 import { VendorProfilePayload } from "../types";
 
@@ -71,11 +72,13 @@ const errorCls = "text-xs text-red-500 font-medium mt-1";
 interface VendorRegistrationFormProps {
   onSuccess: (payload: VendorProfilePayload) => void;
   isLoading: boolean;
+  serverError?: string | null;
 }
 
 export function VendorRegistrationForm({
   onSuccess,
   isLoading,
+  serverError,
 }: VendorRegistrationFormProps) {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeoapifyFeature[]>([]);
@@ -257,6 +260,15 @@ export function VendorRegistrationForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      {serverError && (
+        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-800">Submission failed</p>
+            <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+        </div>
+      )}
       {/* ── Business Info ── */}
       <div>
         <p className={`${labelCls} text-zinc-400 mb-3`}>Business Information</p>

@@ -12,6 +12,7 @@ import {
   Leaf,
   Clock,
   Package,
+  AlertCircle,
 } from "lucide-react";
 import { MenuCategory,
   MenuItem,
@@ -61,6 +62,7 @@ interface ItemDrawerProps {
   categories: MenuCategory[];
   editingItem?: MenuItem | null;
   defaultCategoryId?: string;
+  serverError?: string | null;
 }
 
 export function ItemDrawer({
@@ -71,6 +73,7 @@ export function ItemDrawer({
   categories,
   editingItem,
   defaultCategoryId,
+  serverError,
 }: ItemDrawerProps) {
   const isEditing = !!editingItem;
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -183,6 +186,15 @@ export function ItemDrawer({
             onSubmit={handleSubmit(handleFormSubmit)}
             className="space-y-5"
           >
+            {serverError && (
+              <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                <AlertCircle size={15} className="text-red-500 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-semibold text-red-800">Action failed</p>
+                  <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+                </div>
+              </div>
+            )}
             {/* Image upload */}
             <div>
               <label className={labelCls}>Photo</label>

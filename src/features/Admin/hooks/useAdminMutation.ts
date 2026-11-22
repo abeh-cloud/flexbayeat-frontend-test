@@ -15,11 +15,11 @@ export function useAdminMutation() {
       toast.success('Admin profile created successfully.', { duration: 4000 });
       queryClient.invalidateQueries({ queryKey: ['admin-profile'] });
     },
-    onError: (error: AxiosError<{ message: string }>) => {
+    onError: (error: Error) => {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error creating admin profile:', error);
       }
-      toast.error(error.response?.data?.message || 'Failed to create profile.', {
+      toast.error(error.message || 'Failed to create profile.', {
         duration: 6000,
       });
     },
@@ -31,11 +31,11 @@ export function useAdminMutation() {
       toast.success('Admin profile updated successfully.', { duration: 4000 });
       queryClient.invalidateQueries({ queryKey: ['admin-profile'] });
     },
-    onError: (error: AxiosError<{ message: string }>) => {
+    onError: (error: Error) => {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error updating admin profile:', error);
       }
-      toast.error(error.response?.data?.message || 'Failed to update profile.', {
+      toast.error(error.message || 'Failed to update profile.', {
         duration: 6000,
       });
     },

@@ -33,11 +33,11 @@ export function useApprovalMutation() {
       });
       queryClient.refetchQueries({ queryKey: ['admin-pending-vendors'] });
     },
-    onError: (error: AxiosError<{ message: string }>) => {
+    onError: (error: Error) => {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error approving vendor:', error);
       }
-      toast.error(error.response?.data?.message || 'Failed to process vendor approval.', {
+      toast.error(error.message || 'Failed to process vendor approval.', {
         duration: 6000,
       });
     },
@@ -57,11 +57,11 @@ export function useApprovalMutation() {
       });
       queryClient.refetchQueries({ queryKey: ['admin-pending-riders'] });
     },
-    onError: (error: AxiosError<{ message: string }>) => {
+    onError: (error: Error) => {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error approving rider:', error);
       }
-      toast.error(error.response?.data?.message || 'Failed to process rider approval.', {
+      toast.error(error.message || 'Failed to process rider approval.', {
         duration: 6000,
       });
     },

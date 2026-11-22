@@ -1,15 +1,15 @@
 // src/features/Rider/types.ts
 
-export type VehicleType = 'BICYCLE' | 'MOTORCYCLE' | 'CAR' | 'VAN';
+export type VehicleType = "BICYCLE" | "MOTORCYCLE" | "CAR" | "VAN";
 
 export type RiderStatus =
-  | 'PENDING_APPROVAL'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'SUSPENDED'
-  | 'ACTIVE'
-  | 'INACTIVE';
-
+  | "PENDING_VERIFICATION"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "SUSPENDED"
+  | "ACTIVE"
+  | "INACTIVE";
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 export interface RiderProfile {
@@ -28,7 +28,7 @@ export interface RiderProfile {
   licenseUrl?: string | null;
   vehicleType?: VehicleType;
   vehiclePlate?: string;
-  vehicleNumber?: string;       // from spec DTO
+  vehicleNumber?: string; // from spec DTO
   vehicleModel?: string;
   phoneNumber?: string;
   licenseNumber?: string;
@@ -99,20 +99,20 @@ export interface RiderCurrentLocation {
 
 // ── Delivery ─────────────────────────────────────────────────────────────────
 export type DeliveryStatus =
-  | 'PENDING'
-  | 'ASSIGNED'
-  | 'PICKED_UP'
-  | 'OUT_FOR_DELIVERY'
-  | 'DELIVERED'
-  | 'FAILED'
-  | 'RETURNED';
+  | "PENDING"
+  | "ASSIGNED"
+  | "PICKED_UP"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED"
+  | "FAILED"
+  | "RETURNED";
 
 export interface VendorInfo {
   id?: string;
   businessName?: string;
-  name?: string;               // spec fallback
+  name?: string; // spec fallback
   addressLine1?: string;
-  address?: string;            // spec fallback
+  address?: string; // spec fallback
   city?: string;
   latitude?: number;
   longitude?: number;
@@ -123,7 +123,7 @@ export interface VendorInfo {
 export interface DeliveryAddressInfo {
   id?: string;
   addressLine1?: string;
-  street?: string;             // spec fallback
+  street?: string; // spec fallback
   addressLine2?: string;
   city?: string;
   region?: string;
@@ -222,7 +222,7 @@ export interface DeliveryTask {
   total?: string;
   specialInstructions?: string | null;
   estimatedDistanceKm?: number;
-  earnings?: number;            // spec fallback
+  earnings?: number; // spec fallback
   estimatedEarnings?: EstimatedEarnings;
 }
 
@@ -278,8 +278,8 @@ export interface EarningsEntry {
   id?: string;
   deliveryId?: string;
   amount?: string;
-  status?: 'PENDING' | 'SETTLED' | 'CANCELLED';
-  type?: 'DELIVERY_FEE' | 'BONUS' | 'TIP' | 'WITHDRAWAL';
+  status?: "PENDING" | "SETTLED" | "CANCELLED";
+  type?: "DELIVERY_FEE" | "BONUS" | "TIP" | "WITHDRAWAL";
   description?: string;
   createdAt?: string;
   settledAt?: string;
@@ -289,7 +289,7 @@ export interface EarningsEntry {
 export interface Payout {
   id?: string;
   amount?: string;
-  status?: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  status?: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
   paymentMethod?: string;
   reference?: string;
   note?: string;
@@ -320,20 +320,25 @@ export interface DemandHeatmapResponse {
 
 // ── Issues ────────────────────────────────────────────────────────────────────
 export interface ReportIssuePayload {
-  issueType: 'WRONG_ADDRESS' | 'MISSING_ITEMS' | 'DAMAGED_ITEMS' | 'CUSTOMER_UNAVAILABLE' | 'OTHER';
+  issueType:
+    | "WRONG_ADDRESS"
+    | "MISSING_ITEMS"
+    | "DAMAGED_ITEMS"
+    | "CUSTOMER_UNAVAILABLE"
+    | "OTHER";
   description: string;
   attachments?: string[];
 }
 
 // ── Socket events ────────────────────────────────────────────────────────────
 export type RiderSocketEvent =
-  | 'delivery.accepted'
-  | 'delivery.declined'
-  | 'delivery.status.updated'
-  | 'delivery.completed'
-  | 'delivery.picked_up'
-  | 'escrow.release'
-  | 'rider.location.updated';
+  | "delivery.accepted"
+  | "delivery.declined"
+  | "delivery.status.updated"
+  | "delivery.completed"
+  | "delivery.picked_up"
+  | "escrow.release"
+  | "rider.location.updated";
 
 export interface DeliveryAcceptedEvent {
   deliveryId?: string;

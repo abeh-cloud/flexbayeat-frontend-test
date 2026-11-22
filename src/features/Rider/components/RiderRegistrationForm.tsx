@@ -4,7 +4,7 @@ import React, { useState, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, Upload, FileText, X, Bike, Car, Truck, Bus } from 'lucide-react';
+import { Loader2, Upload, FileText, X, Bike, Car, Truck, Bus, AlertCircle } from 'lucide-react';
 import { RiderProfilePayload, VehicleType } from '../types';
 
 const VEHICLE_OPTIONS: { value: VehicleType; label: string; icon: typeof Bike }[] = [
@@ -40,9 +40,10 @@ const errorCls = 'text-xs text-red-500 font-medium mt-1';
 interface RiderRegistrationFormProps {
   onSuccess: (payload: RiderProfilePayload) => void;
   isLoading: boolean;
+  serverError?: string | null;
 }
 
-export function RiderRegistrationForm({ onSuccess, isLoading }: RiderRegistrationFormProps) {
+export function RiderRegistrationForm({ onSuccess, isLoading, serverError }: RiderRegistrationFormProps) {
   const [nationalIdFile, setNationalIdFile] = useState<File | null>(null);
   const [licenseFile, setLicenseFile] = useState<File | null>(null);
   const nationalIdRef = useRef<HTMLInputElement>(null);
@@ -87,6 +88,15 @@ export function RiderRegistrationForm({ onSuccess, isLoading }: RiderRegistratio
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      {serverError && (
+        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-800">Submission failed</p>
+            <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+        </div>
+      )}
 
       {/* ── Vehicle Type ── */}
       <div>

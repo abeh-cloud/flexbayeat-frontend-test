@@ -28,6 +28,7 @@ function ResetPasswordForm() {
   const router = useRouter();
   const token = searchParams.get('token');
   const [show, setShow] = useState({ new: false, confirm: false });
+  const [serverError, setServerError] = useState<string | null>(null);
   const { resetPassword, isResetLoading } = useAuthMutation();
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
@@ -59,14 +60,27 @@ function ResetPasswordForm() {
   }
 
   const onSubmit = (values: FormValues) => {
+    setServerError(null);
     resetPassword(
       { token, newPassword: values.newPassword },
-      { onSuccess: () => router.replace('/auth/reset-success') }
+      {
+        onSuccess: () => router.replace('/auth/reset-success'),
+        onError: (err: Error) => setServerError(err.message || 'Password reset failed. The link may have expired.'),
+      }
     );
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      {serverError && (
+        <div className="flex items-start gap-3 border border-red-200 bg-red-50 px-4 py-4">
+          <AlertTriangle size={16} className="text-red-500 mt-0.5 shrink-0" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-red-700">Reset failed</p>
+            <p className="text-xs text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+        </div>
+      )}
 
       {/* New password */}
       <div className="space-y-1.5">

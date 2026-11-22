@@ -8,7 +8,7 @@ import { Order } from '../types/order.types';
 export function useOrderQuery(orderId: string) {
   const hasToken = !!Cookies.get('fb_session');
 
-  const query = useQuery<Order | undefined>({
+  const query = useQuery<Order | null>({
     queryKey: ['orders', orderId],
     queryFn: () => orderFetchEngine.getOrder(orderId),
     enabled: hasToken && !!orderId,

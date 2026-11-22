@@ -12,12 +12,19 @@ export const orderFetchEngine = {
     return Array.isArray(res.data) ? res.data : [];
   },
 
-  getOrder: async (orderId: string): Promise<Order | undefined> => {
-    // No single-order GET endpoint exists yet — reusing the list and
-    // finding by id. Fine at low order volume; ask backend for
-    // GET /buyer/order/:id directly if this list ever gets large.
-    const orders = await orderFetchEngine.getOrders();
-    return orders.find((o) => o.id === orderId);
+  getOrder: async (orderId: string): Promise<Order | null> => {
+    try {
+      const orders = await orderFetchEngine.getOrders();
+      const found = orders.find(
+        (o) =>
+          o.id === orderId ||
+          o.orderNumber?.toLowerCase() === orderId.toLowerCase()
+      );
+      return found ?? null;
+    } catch (err) {
+      if (dev) console.error('[getOrder] error:', err);
+      return null;
+    }
   },
 
   checkout: async (payload: CheckoutPayload): Promise<Order> => {

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Loader2, Eye, EyeOff, AlertCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuthMutation } from "../hooks/useAuthMutation";
 import { UserRole } from "../types";
@@ -44,6 +44,7 @@ export function SignUpDetailsForm({
 }: SignUpDetailsFormProps) {
   const [show, setShow] = useState({ password: false, confirm: false });
   const [verified, setVerified] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   const router = useRouter();
   const { signUpAsync, isSigningUp } = useAuthMutation();
 
@@ -65,6 +66,7 @@ export function SignUpDetailsForm({
   });
 
   const onSubmit = async (values: FormValues) => {
+    setServerError(null);
     try {
       await signUpAsync({
         firstName: values.firstName,
@@ -74,8 +76,10 @@ export function SignUpDetailsForm({
         ...(method === "phone" ? { phone: contact } : { email: contact }),
       });
       router.replace(redirectTo);
-    } catch {
-      // error already toasted in mutation onError
+    } catch (err: any) {
+      setServerError(
+        err?.message || "Registration failed. Please check your information and try again."
+      );
     }
   };
 
@@ -83,6 +87,23 @@ export function SignUpDetailsForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+      {/* Inline server error */}
+      {serverError && (
+        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-800">Registration failed</p>
+            <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setServerError(null)}
+            className="text-red-400 hover:text-red-600"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
       {/* First + Last name row */}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">

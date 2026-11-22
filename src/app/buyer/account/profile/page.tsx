@@ -71,6 +71,7 @@ export default function BuyerProfilePage() {
   const { user, isLoadingProfile, isErrorProfile } = useProfileQuery();
   const { updateProfile, isUpdatingProfile } = useAuthMutation();
   const [editing, setEditing] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const { addresses, hasAddresses } = useAddressesQuery();
   const IS_ADDRESS_SETUP = hasAddresses;
@@ -91,13 +92,21 @@ export default function BuyerProfilePage() {
   });
 
   const onSubmit = (values: NameValues) => {
+    setUpdateError(null);
     updateProfile(values, {
-      onSuccess: () => setEditing(false),
+      onSuccess: () => {
+        setEditing(false);
+        setUpdateError(null);
+      },
+      onError: (err: Error) => {
+        setUpdateError(err.message || "Failed to update profile name.");
+      },
     });
   };
 
   const onCancel = () => {
     reset({ firstName: user?.firstName ?? "", lastName: user?.lastName ?? "" });
+    setUpdateError(null);
     setEditing(false);
   };
 
@@ -255,6 +264,9 @@ export default function BuyerProfilePage() {
               {user?.phone && <DisplayField label="Phone" value={user.phone} />}
 
               {/* Actions */}
+              {updateError && (
+                <p className="text-xs text-red-500 font-medium">{updateError}</p>
+              )}
               <div className="flex gap-2 pt-2">
                 <button
                   type="submit"

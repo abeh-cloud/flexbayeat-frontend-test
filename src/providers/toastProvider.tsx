@@ -7,14 +7,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <>
       {children}
       <Toaster
-        position="bottom-right"
+        position="top-right"
         richColors
+        closeButton
         theme="light"
+        expand={false}
         toastOptions={{
-          duration: 3000,
-          style: { borderRadius: "2px" },
-          classNames: {
-            error: "!duration-[60000ms]",
+          duration: 4000,
+          style: {
+            borderRadius: "2px",
+            fontFamily: "var(--font-sans, inherit)",
           },
         }}
       />

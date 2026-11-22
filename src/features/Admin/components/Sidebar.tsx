@@ -14,6 +14,9 @@ import {
   ChevronDown,
   MapPin,
   ClipboardCheck,
+  CreditCard,
+  ArrowDownUp,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 interface NavItem {
@@ -48,6 +51,14 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Vendors', href: '/admin/dashboard/vendors', icon: Users },
       { label: 'Riders', href: '/admin/dashboard/riders', icon: Bike },
+    ],
+  },
+  {
+    title: 'Finance & Escrow',
+    items: [
+      { label: 'Escrow Ledger', href: '/admin/dashboard/escrow', icon: ShieldCheck },
+      { label: 'Payouts Queue', href: '/admin/dashboard/payouts', icon: ArrowDownUp },
+      { label: 'Reconciliation', href: '/admin/dashboard/financials', icon: FileSpreadsheet },
     ],
   },
   {

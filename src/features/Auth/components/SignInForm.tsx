@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, ArrowRight, Loader2, Phone, Mail } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, Loader2, Phone, Mail, AlertCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useAuthMutation } from "../hooks/useAuthMutation";
 import type { UseFormRegisterReturn } from "react-hook-form";
@@ -104,6 +104,7 @@ const SubmitBtn = ({ loading }: { loading: boolean }) => (
 
 export function SignInForm() {
   const [method, setMethod] = useState<Method>("email");
+  const [serverError, setServerError] = useState<string | null>(null);
   const { signIn, isSigningIn } = useAuthMutation();
 
   const phoneForm = useForm<PhoneValues>({
@@ -117,13 +118,33 @@ export function SignInForm() {
   });
 
   const handlePhoneSubmit = async (v: PhoneValues) => {
+    setServerError(null);
     await setStayLoggedInAction(v.stayLoggedIn);
-    signIn({ phone: v.phone, password: v.password });
+    signIn(
+      { phone: v.phone, password: v.password },
+      {
+        onError: (err: Error) => {
+          setServerError(
+            err.message || "Invalid phone number or password. Please try again."
+          );
+        },
+      }
+    );
   };
 
   const handleEmailSubmit = async (v: EmailValues) => {
+    setServerError(null);
     await setStayLoggedInAction(v.stayLoggedIn);
-    signIn({ email: v.email, password: v.password });
+    signIn(
+      { email: v.email, password: v.password },
+      {
+        onError: (err: Error) => {
+          setServerError(
+            err.message || "Invalid email or password. Please try again."
+          );
+        },
+      }
+    );
   };
 
   return (
@@ -134,7 +155,10 @@ export function SignInForm() {
           <button
             key={m}
             type="button"
-            onClick={() => setMethod(m)}
+            onClick={() => {
+              setMethod(m);
+              setServerError(null);
+            }}
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-semibold uppercase tracking-wide transition-colors duration-150 ${
               method === m
                 ? "bg-zinc-900 text-white"
@@ -146,6 +170,24 @@ export function SignInForm() {
           </button>
         ))}
       </div>
+
+      {/* Inline server error */}
+      {serverError && (
+        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-800">Sign in failed</p>
+            <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setServerError(null)}
+            className="text-red-400 hover:text-red-600"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* Phone form */}
       {method === "phone" && (

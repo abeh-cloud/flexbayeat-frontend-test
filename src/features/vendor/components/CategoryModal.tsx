@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X, Loader2, Tag } from 'lucide-react';
+import { X, Loader2, Tag, AlertCircle } from 'lucide-react';
 import { MenuCategory, CreateCategoryPayload } from '../types/menu.types';
 
 const schema = z.object({
@@ -31,6 +31,7 @@ interface CategoryModalProps {
   onSubmit: (payload: CreateCategoryPayload) => void;
   isLoading: boolean;
   editingCategory?: MenuCategory | null;
+  serverError?: string | null;
 }
 
 export function CategoryModal({
@@ -39,6 +40,7 @@ export function CategoryModal({
   onSubmit,
   isLoading,
   editingCategory,
+  serverError,
 }: CategoryModalProps) {
   const isEditing = !!editingCategory;
 
@@ -101,6 +103,15 @@ export function CategoryModal({
 
           {/* Form */}
           <form onSubmit={handleSubmit(handleFormSubmit)} className="px-6 py-5 space-y-4">
+            {serverError && (
+              <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                <AlertCircle size={15} className="text-red-500 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-semibold text-red-800">Action failed</p>
+                  <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+                </div>
+              </div>
+            )}
             <div>
               <label className={labelCls}>
                 Category Name <span className="text-red-400">*</span>

@@ -134,6 +134,43 @@ function logApiResponse(response: AxiosResponse) {
   }
 }
 
+function extractErrorMessage(data: unknown, status?: number): string {
+  if (data && typeof data === 'object') {
+    const errObj = data as Record<string, unknown>;
+    if (Array.isArray(errObj.message) && errObj.message.length > 0) {
+      return errObj.message.filter(Boolean).join('. ');
+    }
+    if (typeof errObj.message === 'string' && errObj.message.trim().length > 0) {
+      return errObj.message;
+    }
+    if (typeof errObj.error === 'string' && errObj.error.trim().length > 0) {
+      return errObj.error;
+    }
+    if (typeof errObj.detail === 'string' && errObj.detail.trim().length > 0) {
+      return errObj.detail;
+    }
+  }
+
+  if (typeof data === 'string' && data.trim().length > 0) {
+    return data;
+  }
+
+  if (status === 401) {
+    return 'Invalid email/phone or password. Please check your credentials and try again.';
+  }
+  if (status === 403) {
+    return 'You do not have permission to perform this action.';
+  }
+  if (status === 404) {
+    return 'The requested resource was not found.';
+  }
+  if (status && status >= 500) {
+    return 'Server error occurred. Please try again later.';
+  }
+
+  return 'An unexpected error occurred. Please try again.';
+}
+
 // ── Response interceptor — handle 401 with token refresh ─────────────────────
 api.interceptors.response.use(
   (response: AxiosResponse): AxiosResponse => {
@@ -141,21 +178,30 @@ api.interceptors.response.use(
     return response;
   },
   async (error: AxiosError<BackendErrorResponse>): Promise<never> => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & {
+    const originalRequest = error.config as (InternalAxiosRequestConfig & {
       _retry?: boolean;
-    };
+    }) | undefined;
 
     // Network error
     if (!error.response) {
-      return Promise.reject(
-        new Error('Network connectivity lost. Please check your data connection.')
-      );
+      const netErr = new Error('Network connectivity lost. Please check your data connection.');
+      return Promise.reject(netErr);
     }
 
     const { status, data } = error.response;
+    const reqUrl = originalRequest?.url || '';
 
-    // ── 401 handling with token refresh ──────────────────────────────────────
-    if (status === 401 && !originalRequest._retry) {
+    // Endpoints that should NEVER trigger automatic token refresh or logout
+    const isAuthEndpoint =
+      reqUrl.includes('/auth/signin') ||
+      reqUrl.includes('/auth/signup') ||
+      reqUrl.includes('/auth/otp') ||
+      reqUrl.includes('/auth/refresh') ||
+      reqUrl.includes('/auth/forgot-password') ||
+      reqUrl.includes('/auth/reset-password');
+
+    // ── 401 handling with token refresh (for authenticated resource requests only) ──
+    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
       // If refresh is already in progress, queue this request
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
@@ -174,7 +220,8 @@ api.interceptors.response.use(
       // Check if we should try refreshing
       if (!shouldAttemptRefresh()) {
         logoutUser();
-        return Promise.reject(new Error('Session expired. Please sign in again.'));
+        const err = new Error('Session expired. Please sign in again.');
+        return Promise.reject(err);
       }
 
       originalRequest._retry = true;
@@ -193,24 +240,30 @@ api.interceptors.response.use(
         processRefreshQueue(refreshError, null);
         // Refresh failed — logout regardless of stay-logged-in preference
         logoutUser();
-        return Promise.reject(new Error('Session expired. Please sign in again.'));
+        const err = new Error('Session expired. Please sign in again.');
+        return Promise.reject(err);
       } finally {
         isRefreshing = false;
       }
     }
 
     // ── 403 handling ──────────────────────────────────────────────────────────
-    if (status === 403) {
+    if (status === 403 && !isAuthEndpoint) {
       if (typeof window !== 'undefined') {
         window.location.replace('/unauthorized');
       }
     }
 
-    const parsedErrorMessage =
-      data?.message || 'A severe internal server operation error occurred.';
+    const parsedErrorMessage = extractErrorMessage(data, status);
     if (process.env.NODE_ENV === 'development') {
-      console.error(`[API Error] ${status}:`, data);
+      console.error(`[API Error] ${status} ${reqUrl}:`, data);
     }
-    return Promise.reject(new Error(parsedErrorMessage));
+
+    const finalError = new Error(parsedErrorMessage);
+    (finalError as any).statusCode = status;
+    (finalError as any).status = status;
+    (finalError as any).response = error.response;
+    (finalError as any).data = data;
+    return Promise.reject(finalError);
   }
 );

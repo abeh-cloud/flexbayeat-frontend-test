@@ -79,6 +79,16 @@ export const API_ROUTES = {
     review: (id: string) => `/buyer/order/${id}/review`,
   },
 
+  notification: {
+    test: "/notification/test",
+    testAll: "/notification/test-all",
+    list: "/notification",
+    unreadCount: "/notification/unread-count",
+    read: (id: string) => `/notification/${id}/read`,
+    readAll: "/notification/read-all",
+    preferences: "/notification/preferences",
+  },
+
   admin: {
     profile: "/user/admin/profile",
     pendingVendors: "/user/admin/pending-vendors",
@@ -93,9 +103,31 @@ export const API_ROUTES = {
     availableRiders: "/rider/admin/available-riders",
   },
 
+  payments: {
+    // Buyer Payment & Escrow
+    initiate: "/payments/initiate",
+    initiateMomo: "/payments/initiate-momo",
+    status: (orderId: string) => `/payments/status/${orderId}`,
+    verify: (orderId: string) => `/payments/verify/${orderId}`,
+    retry: (orderId: string) => `/payments/orders/${orderId}/retry`,
+    cancel: (orderId: string) => `/payments/orders/${orderId}/cancel`,
+    confirmDelivery: (orderId: string) => `/payments/orders/${orderId}/confirm-delivery`,
+    orderDetails: (orderId: string) => `/payments/order/${orderId}`,
+
+    // Admin Payment & Escrow
+    adminEscrow: "/payments/admin/escrow",
+    adminAllPayments: "/payments/admin/all",
+    adminRefund: (orderId: string) => `/payments/orders/${orderId}/refund`,
+    adminManualOverride: (orderId: string) => `/payments/order/${orderId}/manual-override`,
+    adminPayouts: "/payments/admin/payouts",
+    adminProcessPayout: "/payments/admin/payouts/process",
+    adminReconciliation: "/payments/admin/reconciliation",
+    adminResolvePayment: (paymentId: string) => `/payments/admin/payments/${paymentId}/resolve`,
+  },
+
   search: {
-    global: '/search',
-    autocomplete: '/search/autocomplete',
+    global: "/search",
+    autocomplete: "/search/autocomplete",
   },
 
   // buyerAddresses: {

@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Search, LocateFixed, Loader2, X, MapPin } from 'lucide-react';
+import { Search, LocateFixed, Loader2, X, MapPin, AlertCircle } from 'lucide-react';
 import { AddressPayload } from '../types';
 
 const GEO_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_KEY;
@@ -53,6 +53,7 @@ interface AddressFormProps {
   isLoading: boolean;
   defaultValues?: Partial<FormValues>;
   submitLabel?: string;
+  serverError?: string | null;
 }
 
 export function AddressForm({
@@ -60,6 +61,7 @@ export function AddressForm({
   isLoading,
   defaultValues,
   submitLabel = 'Save Address',
+  serverError,
 }: AddressFormProps) {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<GeoapifyFeature[]>([]);
@@ -213,6 +215,15 @@ export function AddressForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      {serverError && (
+        <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-800">Failed to save address</p>
+            <p className="mt-0.5 text-red-600 leading-relaxed">{serverError}</p>
+          </div>
+        </div>
+      )}
       {/* Label */}
       <div>
         <label className={labelCls}>Address Label</label>

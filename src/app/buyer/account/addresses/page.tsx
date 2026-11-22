@@ -28,31 +28,47 @@ export default function AddressesPage() {
   const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const openAdd = () => {
+    setFormError(null);
     setEditingAddress(null);
     setDrawerMode('add');
   };
 
   const openEdit = (address: Address) => {
+    setFormError(null);
     setEditingAddress(address);
     setDrawerMode('edit');
   };
 
   const closeDrawer = () => {
+    setFormError(null);
     setDrawerMode(null);
     setEditingAddress(null);
   };
 
   const handleCreate = (payload: AddressPayload) => {
-    createAddress(payload, { onSuccess: closeDrawer });
+    setFormError(null);
+    createAddress(payload, {
+      onSuccess: closeDrawer,
+      onError: (err: Error) => {
+        setFormError(err.message || 'Failed to save address.');
+      },
+    });
   };
 
   const handleUpdate = (payload: AddressPayload) => {
     if (!editingAddress) return;
+    setFormError(null);
     updateAddress(
       { id: editingAddress.id, payload },
-      { onSuccess: closeDrawer }
+      {
+        onSuccess: closeDrawer,
+        onError: (err: Error) => {
+          setFormError(err.message || 'Failed to update address.');
+        },
+      }
     );
   };
 
@@ -251,6 +267,7 @@ export default function AddressesPage() {
                   onSuccess={drawerMode === 'add' ? handleCreate : handleUpdate}
                   isLoading={drawerMode === 'add' ? isCreating : isUpdating}
                   submitLabel={drawerMode === 'add' ? 'Save Address' : 'Update Address'}
+                  serverError={formError}
                   defaultValues={
                     editingAddress
                       ? {
