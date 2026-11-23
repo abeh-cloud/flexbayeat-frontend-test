@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { User, ShoppingBag, MapPin, Settings, LogOut, List } from 'lucide-react';
+import { User, ShoppingBag, MapPin, LogOut, List } from 'lucide-react';
 import { useAuthMutation } from '@/features/Auth/hooks/useAuthMutation';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
 
@@ -16,7 +16,7 @@ const NAV_ITEMS = [
 
 export function BuyerAccountMobileNav() {
   const pathname = usePathname();
-  const { logout, isLoggingOut } = useAuthMutation();
+  const { logout, isLoggingOut, logoutAllDevices, isLoggingOutAll } = useAuthMutation();
   const [showLogout, setShowLogout] = useState(false);
 
   return (
@@ -50,7 +50,9 @@ export function BuyerAccountMobileNav() {
         open={showLogout}
         onCancel={() => setShowLogout(false)}
         onConfirm={() => logout()}
+        onConfirmAll={() => logoutAllDevices()}
         isLoading={isLoggingOut}
+        isLoadingAll={isLoggingOutAll}
       />
     </>
   );

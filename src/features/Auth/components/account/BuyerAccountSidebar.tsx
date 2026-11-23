@@ -19,10 +19,17 @@ function getInitials(firstName?: string, lastName?: string): string {
 export function BuyerAccountSidebar() {
   const pathname = usePathname();
   const { user } = useProfileQuery();
-  const { logout, isLoggingOut } = useAuthMutation();
+  const { logout, isLoggingOut, logoutAllDevices, isLoggingOutAll } = useAuthMutation();
   const { data: unreadCount = 0 } = useNotificationUnreadCount();
   const [showLogout, setShowLogout] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+
+  // close the drawer automatically on navigation
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    setMobileOpen(false);
+  }
 
   // lock page scroll while the drawer is open
   useEffect(() => {
@@ -31,11 +38,6 @@ export function BuyerAccountSidebar() {
       document.body.style.overflow = "";
     };
   }, [mobileOpen]);
-
-  // close the drawer automatically on navigation
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const currentLabel =
@@ -155,7 +157,9 @@ export function BuyerAccountSidebar() {
         open={showLogout}
         onCancel={() => setShowLogout(false)}
         onConfirm={() => logout()}
+        onConfirmAll={() => logoutAllDevices()}
         isLoading={isLoggingOut}
+        isLoadingAll={isLoggingOutAll}
       />
     </>
   );

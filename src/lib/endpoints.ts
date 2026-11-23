@@ -14,6 +14,7 @@ export const API_ROUTES = {
     signin: "/auth/signin",
     profile: "/auth/profile",
     logout: "/auth/logout",
+    logoutAll: "/auth/logout-all-device",
     changePassword: "/auth/change-password",
     changeEmail: "/auth/change-email",
     forgotPassword: "/auth/forgot-password",
@@ -68,20 +69,37 @@ export const API_ROUTES = {
   product: {
     vendors: "/product/vendors",
     vendorMenu: (id: string) => `/product/vendor/${id}/menu`,
+    meal: (id: string) => `/product/meal/${id}`,
   },
 
   // Add to src/lib/endpoints.ts (inside API_ROUTES)
   buyer: {
+    profile: "/user/buyer/profile",
     cart: "/buyer/cart",
     checkout: "/buyer/checkout",
+    guestCheckout: "/buyer/guest-checkout",
     orders: "/buyer/orders",
     reorder: (id: string) => `/buyer/order/${id}/reorder`,
     review: (id: string) => `/buyer/order/${id}/review`,
+    receipt: (id: string) => `/buyer/order/${id}/receipt`,
+    generateReceipt: (id: string) => `/buyer/order/${id}/generate-receipt`,
+  },
+
+  disputes: {
+    base: "/disputes",
+    byId: (id: string) => `/disputes/${id}`,
+    evidence: (id: string) => `/disputes/${id}/evidence`,
+    messages: (id: string) => `/disputes/${id}/messages`,
+    resolve: (id: string) => `/disputes/${id}/resolve`,
+    status: (id: string) => `/disputes/${id}/status`,
+    confirmOrder: (orderId: string) => `/disputes/orders/${orderId}/confirm`,
   },
 
   notification: {
     test: "/notification/test",
     testAll: "/notification/test-all",
+    testWhatsApp: "/notification/test-whatsapp",
+    testEmail: "/notification/test-email",
     list: "/notification",
     unreadCount: "/notification/unread-count",
     read: (id: string) => `/notification/${id}/read`,

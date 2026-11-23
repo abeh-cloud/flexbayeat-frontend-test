@@ -283,6 +283,28 @@ if (role === 'BUYER') {
     },
   });
 
+  const logoutAllDevicesMutation = useMutation({
+    mutationFn: async () => {
+      try {
+        await authFetchEngine.logoutAllDevices();
+      } finally {
+        await destroySessionAction();
+      }
+    },
+    onSuccess: () => {
+      toast.success("Signed out from all devices", {
+        description: "All active sessions have been terminated.",
+        duration: 4000,
+      });
+      queryClient.clear();
+      router.replace("/logout-success");
+    },
+    onError: () => {
+      if (dev) console.error("[logoutAllDevices] failed, forcing session destroy");
+      destroySessionAction().then(() => router.replace("/auth/buyer/login"));
+    },
+  });
+
   return {
     requestOtp: requestOtpMutation.mutate,
     isRequestingOtp: requestOtpMutation.isPending,
@@ -317,5 +339,8 @@ if (role === 'BUYER') {
 
     logout: logoutMutation.mutate,
     isLoggingOut: logoutMutation.isPending,
+
+    logoutAllDevices: logoutAllDevicesMutation.mutate,
+    isLoggingOutAll: logoutAllDevicesMutation.isPending,
   };
 }

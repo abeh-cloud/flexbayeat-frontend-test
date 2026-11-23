@@ -2,8 +2,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Minus, Plus, ShoppingBag } from "lucide-react";
+import { X, Minus, Plus, ShoppingBag, ExternalLink } from "lucide-react";
 import { MenuItem } from "../types/vendor.types";
 import { useCartMutation } from "../hooks/useCartMutation";
 
@@ -39,12 +40,14 @@ const sheetVariants = {
 export function MealDetailSheet({ meal, onClose }: Props) {
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
+  const [prevMealId, setPrevMealId] = useState(meal?.id);
   const { updateCartItem, isUpdatingCart } = useCartMutation();
 
-  useEffect(() => {
+  if (meal?.id !== prevMealId) {
+    setPrevMealId(meal?.id);
     setQuantity(1);
     setNotes("");
-  }, [meal?.id]);
+  }
 
   useEffect(() => {
     if (!meal) return;
@@ -139,6 +142,15 @@ export function MealDetailSheet({ meal, onClose }: Props) {
                     CFA
                   </span>
                 </p>
+
+                <Link
+                  href={`/meals/${meal.id}`}
+                  onClick={onClose}
+                  className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-600 hover:text-amber-700 hover:underline uppercase tracking-wider"
+                >
+                  <span>View full dish details</span>
+                  <ExternalLink size={12} />
+                </Link>
               </div>
 
               {unavailable && (

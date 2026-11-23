@@ -2,7 +2,7 @@
 import type { NextConfig } from "next";
 
 const backendUrl =
-  process.env.NEXT_PUBLIC_API_URL || "http://3.250.40.253:5000";
+  process.env.NEXT_PUBLIC_API_URL || "http://3.251.63.249:5000";
 
 const nextConfig: NextConfig = {
   /* config options here */

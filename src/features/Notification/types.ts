@@ -22,6 +22,17 @@ export interface NotificationTestPayload {
   data?: Record<string, unknown>;
 }
 
+export interface TestWhatsAppPayload {
+  phone: string;
+  message?: string;
+}
+
+export interface TestEmailPayload {
+  email: string;
+  subject?: string;
+  message?: string;
+}
+
 export interface NotificationPreference {
   id?: string;
   userId?: string;

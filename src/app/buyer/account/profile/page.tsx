@@ -2,11 +2,12 @@
 "use client";
 import React, { useState } from "react";
 import { useProfileQuery } from "@/features/Auth/hooks/useProfileQuery";
+import { useBuyerProfileQuery } from "@/features/Buyer/hooks/useBuyerProfileQuery";
 import { useAuthMutation } from "@/features/Auth/hooks/useAuthMutation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Pencil, Check, X, MapPin, AlertCircle } from "lucide-react";
+import { Pencil, Check, X, MapPin, AlertCircle, ShieldAlert, Loader2 } from "lucide-react";
 import { useAddressesQuery } from "@/features/Addresses/hooks/useAddressesQuery";
 
 // ── Constants ─────────────────────────────────────────────
@@ -69,7 +70,8 @@ function SkeletonField() {
 // ── Main component ────────────────────────────────────────
 export default function BuyerProfilePage() {
   const { user, isLoadingProfile, isErrorProfile } = useProfileQuery();
-  const { updateProfile, isUpdatingProfile } = useAuthMutation();
+  const { data: buyerProfile } = useBuyerProfileQuery();
+  const { updateProfile, isUpdatingProfile, logoutAllDevices, isLoggingOutAll } = useAuthMutation();
   const [editing, setEditing] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
@@ -302,6 +304,9 @@ export default function BuyerProfilePage() {
               </div>
               {user?.email && <DisplayField label="Email" value={user.email} />}
               {user?.phone && <DisplayField label="Phone" value={user.phone} />}
+              {buyerProfile?.id && (
+                <DisplayField label="Buyer Reference" value={String(buyerProfile.id).slice(0, 8).toUpperCase()} />
+              )}
               <div className="flex items-center justify-between py-4">
                 <div className="space-y-0.5">
                   <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
@@ -320,6 +325,48 @@ export default function BuyerProfilePage() {
               </div>
             </>
           )}
+        </div>
+      </div>
+
+      {/* Security & Sessions */}
+      <div className="bg-white border border-zinc-200 p-6 space-y-4 rounded-[2px]">
+        <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+          <div className="flex items-center gap-2">
+            <ShieldAlert size={15} className="text-zinc-600" />
+            <p className="text-xs font-bold uppercase tracking-widest text-zinc-600">
+              Security & Active Sessions
+            </p>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 border border-emerald-200 rounded-[2px]">
+            Protected
+          </span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-zinc-900">
+              Sign out from all devices
+            </p>
+            <p className="text-xs text-zinc-500 max-w-md leading-relaxed">
+              Invalidate all active sessions across all phones, tablets, and computers. You will need to sign back in with your credentials.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => logoutAllDevices()}
+            disabled={isLoggingOutAll}
+            className="shrink-0 flex items-center justify-center gap-2 px-4 py-2.5 bg-zinc-900 hover:bg-red-600 text-white text-xs font-bold uppercase tracking-widest transition-colors rounded-[2px] disabled:opacity-40"
+          >
+            {isLoggingOutAll ? (
+              <>
+                <Loader2 size={13} className="animate-spin" />
+                Signing out...
+              </>
+            ) : (
+              "Sign out all devices"
+            )}
+          </button>
         </div>
       </div>
     </div>

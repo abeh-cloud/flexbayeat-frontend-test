@@ -68,3 +68,28 @@ export interface MenuCategory {
   deletedAt: string | null;
   menuItems: MenuItem[];
 }
+
+export interface SingleMealDetail extends MenuItem {
+  menuCategory?: {
+    id: string;
+    name: string;
+    description: string | null;
+    imageUrl: string | null;
+  };
+  vendorProfile?: {
+    id: string;
+    businessName: string;
+    slug: string;
+    description: string | null;
+    logoUrl: string | null;
+    bannerUrl: string | null;
+    addressLine1: string;
+    city: string;
+    region: string;
+    latitude: number;
+    longitude: number;
+    averageRating: string;
+    totalReviews: number;
+  };
+  relatedMeals?: MenuItem[];
+}

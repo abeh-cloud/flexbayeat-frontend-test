@@ -3,7 +3,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { notificationFetchEngine } from "../services/fetchEngine";
-import type { NotificationPreference, NotificationTestPayload } from "../types";
+import type {
+  NotificationPreference,
+  NotificationTestPayload,
+  TestWhatsAppPayload,
+  TestEmailPayload,
+} from "../types";
 
 export function useNotificationsQuery() {
   return useQuery({
@@ -75,6 +80,40 @@ export function useNotificationMutations() {
     },
   });
 
+  const sendTestWhatsApp = useMutation({
+    mutationFn: (payload: TestWhatsAppPayload) =>
+      notificationFetchEngine.sendTestWhatsApp(payload),
+    onSuccess: () => {
+      toast.success("WhatsApp test dispatched", {
+        description: "Message sent directly to the destination number.",
+        duration: 4000,
+      });
+    },
+    onError: (error: Error) => {
+      toast.error("Failed to dispatch WhatsApp test", {
+        description: error.message,
+        duration: 5000,
+      });
+    },
+  });
+
+  const sendTestEmail = useMutation({
+    mutationFn: (payload: TestEmailPayload) =>
+      notificationFetchEngine.sendTestEmail(payload),
+    onSuccess: () => {
+      toast.success("Email test dispatched", {
+        description: "Test email dispatched via AWS SES.",
+        duration: 4000,
+      });
+    },
+    onError: (error: Error) => {
+      toast.error("Failed to dispatch test email", {
+        description: error.message,
+        duration: 5000,
+      });
+    },
+  });
+
   const updatePreference = useMutation({
     mutationFn: (payload: NotificationPreference) =>
       notificationFetchEngine.updatePreference(payload),
@@ -105,7 +144,15 @@ export function useNotificationMutations() {
     },
   });
 
-  return { markAsRead, markAllAsRead, sendTest, sendTestAll, updatePreference };
+  return {
+    markAsRead,
+    markAllAsRead,
+    sendTest,
+    sendTestAll,
+    sendTestWhatsApp,
+    sendTestEmail,
+    updatePreference,
+  };
 }
 
 export function useNotificationPreferencesQuery() {

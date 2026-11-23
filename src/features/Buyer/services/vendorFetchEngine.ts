@@ -1,7 +1,7 @@
 // src/features/Buyer/services/vendorFetchEngine.ts
 import { api } from '@/lib/api';
 import { API_ROUTES } from '@/lib/endpoints';
-import { Vendor, MenuCategory, MenuItem } from '../types/vendor.types';
+import { Vendor, MenuCategory, MenuItem, SingleMealDetail } from '../types/vendor.types';
 
 const dev = process.env.NODE_ENV === 'development';
 
@@ -43,5 +43,10 @@ export const vendorFetchEngine = {
     const categories = res.data?.categories ?? [];
     checkMenuShape(categories);
     return categories;
+  },
+
+  getMeal: async (id: string): Promise<SingleMealDetail> => {
+    const res = await api.get<SingleMealDetail>(API_ROUTES.product.meal(id));
+    return res.data;
   },
 };

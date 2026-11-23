@@ -8,6 +8,7 @@ import {
   SignUpPayload,
   AuthResponseData,
   UserProfile,
+  BuyerProfile,
   ChangePasswordPayload,
   ChangeEmailPayload,
   ForgotPasswordPayload,
@@ -77,6 +78,22 @@ export const authFetchEngine = {
    */
   logoutUser: async (): Promise<{ success: boolean }> => {
     const response = await api.post<{ success: boolean }>(API_ROUTES.auth.logout);
+    return response.data;
+  },
+
+  /**
+   * POST /auth/logout-all-device - Invalidate all active sessions across devices
+   */
+  logoutAllDevices: async (): Promise<{ success?: boolean; message?: string }> => {
+    const response = await api.post<{ success?: boolean; message?: string }>(API_ROUTES.auth.logoutAll);
+    return response.data;
+  },
+
+  /**
+   * GET /user/buyer/profile - Extracts matching buyer-specific profile data
+   */
+  fetchBuyerProfile: async (): Promise<BuyerProfile> => {
+    const response = await api.get<BuyerProfile>(API_ROUTES.buyer.profile);
     return response.data;
   },
 

@@ -23,6 +23,17 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export interface BuyerProfile {
+  id: string;
+  userId: string;
+  user?: UserProfile;
+  favoriteVendors?: string[];
+  totalOrders?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+}
+
 export interface OtpRequestPayload {
   phone?: string;
   email?: string;
