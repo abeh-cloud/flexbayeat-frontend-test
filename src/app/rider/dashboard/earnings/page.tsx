@@ -6,8 +6,6 @@ import {
   Wallet,
   TrendingUp,
   Clock,
-  CheckCircle,
-  XCircle,
   Banknote,
 } from 'lucide-react';
 import { useRiderProfileQuery } from '@/features/Rider/hooks/useRiderProfileQuery';
@@ -26,7 +24,6 @@ import {
   RiderBtn,
   RiderModal,
   RiderCardSkeleton,
-  RiderSkeleton,
 } from '@/features/Rider/components/RiderUI';
 
 const PAYOUT_BADGE = {
@@ -195,11 +192,11 @@ export default function EarningsPage() {
           </div>
         ) : (
           <div className="space-y-1">
-            {earningsHistory.map((entry) => {
+            {earningsHistory.map((entry, idx) => {
               const badge = earningsBadge(entry.status);
               return (
                 <div
-                  key={entry.id ?? Math.random()}
+                  key={entry.id ?? `earning-${idx}-${entry.createdAt ?? ''}`}
                   className="bg-white border border-zinc-200/70 px-4 py-2.5 flex items-center justify-between"
                 >
                   <div className="min-w-0 flex-1">
@@ -257,11 +254,11 @@ export default function EarningsPage() {
           </div>
         ) : (
           <div className="space-y-1">
-            {payouts.map((p) => {
+            {payouts.map((p, idx) => {
               const badge = payoutBadge(p.status);
               return (
                 <div
-                  key={p.id ?? Math.random()}
+                  key={p.id ?? `payout-${idx}-${p.requestedAt ?? ''}`}
                   className="bg-white border border-zinc-200/70 px-4 py-2.5 flex items-center justify-between"
                 >
                   <div className="min-w-0 flex-1">

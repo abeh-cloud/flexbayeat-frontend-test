@@ -1,6 +1,7 @@
 // FeaturedKitchens.tsx
 'use client';
 import React from 'react';
+import Image from 'next/image';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination } from 'swiper/modules';
 import { Star, ChevronLeft, ChevronRight, Award } from 'lucide-react';
@@ -82,11 +83,13 @@ const FeaturedKitchens: React.FC = () => {
                     <a href={`/restaurant/${vendor.id}`} className="block">
                       <div className="bg-neutral-100 aspect-[16/9] w-full relative overflow-hidden">
                         {image ? (
-                          <img
+                          <Image
                             src={image}
                             alt={vendor.businessName}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
+                            fill
+                            sizes="(max-width: 768px) 90vw, 33vw"
+                            unoptimized
+                            className="object-cover"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-xs text-neutral-400">

@@ -74,8 +74,39 @@ export const API_ROUTES = {
     cart: "/buyer/cart",
     checkout: "/buyer/checkout",
     orders: "/buyer/orders",
+    order: (id: string) => `/buyer/order/${id}`,
     reorder: (id: string) => `/buyer/order/${id}/reorder`,
     review: (id: string) => `/buyer/order/${id}/review`,
+    receipt: (id: string) => `/buyer/order/${id}/receipt`,
+    confirmDelivery: (id: string) => `/buyer/order/${id}/confirm-delivery`,
+    cancelOrder: (id: string) => `/buyer/order/${id}/cancel`,
+  },
+
+  payments: {
+    initiate: "/payments/initiate",
+    status: (orderIdOrNumber: string) => `/payments/status/${orderIdOrNumber}`,
+    verify: (orderIdOrNumber: string) => `/payments/verify/${orderIdOrNumber}`,
+    retry: (orderId: string) => `/payments/orders/${orderId}/retry`,
+    orderDetails: (orderId: string) => `/payments/order/${orderId}`,
+    cancelOrder: (orderId: string) => `/payments/orders/${orderId}/cancel`,
+    confirmDelivery: (orderId: string) => `/payments/orders/${orderId}/confirm-delivery`,
+    // Admin payment & escrow
+    adminAll: "/payments/admin/all",
+    adminEscrow: "/payments/admin/escrow",
+    adminPayouts: "/payments/admin/payouts",
+    adminProcessPayout: "/payments/admin/payouts/process",
+    adminReconciliation: "/payments/admin/reconciliation",
+    adminRefund: (orderId: string) => `/payments/orders/${orderId}/refund`,
+    adminManualOverride: (orderId: string) => `/payments/order/${orderId}/manual-override`,
+  },
+
+  disputes: {
+    base: "/disputes",
+    byId: (id: string) => `/disputes/${id}`,
+    evidence: (id: string) => `/disputes/${id}/evidence`,
+    messages: (id: string) => `/disputes/${id}/messages`,
+    status: (id: string) => `/disputes/${id}/status`,
+    resolve: (id: string) => `/disputes/${id}/resolve`,
   },
 
   admin: {

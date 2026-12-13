@@ -13,8 +13,6 @@ const schema = z.object({
   isActive: z.boolean().default(true),
 });
 
-type FormValues = z.infer<typeof schema>;
-
 type FormInput = z.input<typeof schema>;
 type FormOutput = z.output<typeof schema>;
 
@@ -42,7 +40,7 @@ export function CategoryModal({
 }: CategoryModalProps) {
   const isEditing = !!editingCategory;
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormInput, any, FormOutput>({
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
     defaultValues: { isActive: true },
   });

@@ -1,6 +1,7 @@
 // HowItWorks.tsx
 'use client';
 import React from 'react';
+import Image from 'next/image';
 
 interface Step {
   id: number;
@@ -67,11 +68,12 @@ const HowItWorks: React.FC = () => {
             >
               {/* Asset Display Frame matching precise aspect ratio dimensions */}
               <div className="w-full max-w-[200px] aspect-[4/3] flex items-center justify-center relative select-none">
-                <img 
+                <Image 
                   src={step.imageSrc} 
                   alt={step.title}
-                  className="w-full h-full object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.02)] transform group-hover:scale-102 transition-transform duration-300"
-                  loading="lazy"
+                  fill
+                  sizes="200px"
+                  className="object-contain filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.02)] transform group-hover:scale-102 transition-transform duration-300"
                 />
               </div>
 

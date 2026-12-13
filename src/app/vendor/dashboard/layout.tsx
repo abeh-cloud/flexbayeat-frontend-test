@@ -57,9 +57,9 @@ export default function VendorDashboardLayout({ children }: { children: React.Re
   }
 
   // ── Rejected / suspended / inactive ──────────────────────────────────────
-  // if (state === 'rejected') {
-  //   return <RejectedScreen rejectionReason={rejectionReason} />;
-  // }
+  if (state === 'rejected') {
+    return <RejectedScreen rejectionReason={rejectionReason} />;
+  }
 
   // ── Active — full dashboard chrome ───────────────────────────────────────
   return (

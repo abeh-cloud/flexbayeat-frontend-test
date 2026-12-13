@@ -1,7 +1,7 @@
 // src/features/Vendor/components/VendorRegistrationForm.tsx
 "use client";
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -81,7 +81,6 @@ export function VendorRegistrationForm({
   const [suggestions, setSuggestions] = useState<GeoapifyFeature[]>([]);
   const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
-  const [showMap, setShowMap] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [docFiles, setDocFiles] = useState<File[]>([]);
@@ -95,18 +94,15 @@ export function VendorRegistrationForm({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
   });
 
-  const lat = watch("latitude");
-  const lng = watch("longitude");
-
-  useEffect(() => {
-    if (lat && lng) setShowMap(true);
-  }, [lat, lng]);
+  const lat = useWatch({ control, name: "latitude" });
+  const lng = useWatch({ control, name: "longitude" });
+  const showMap = Boolean(lat && lng);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -166,7 +162,6 @@ export function VendorRegistrationForm({
   const clearSearch = () => {
     setQuery("");
     setSuggestions([]);
-    setShowMap(false);
     setValue("addressLine1", "");
     setValue("city", "");
     setValue("region", "");

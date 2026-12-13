@@ -5,20 +5,17 @@ import Image from 'next/image';
 import {
   Plus,
   Pencil,
-  Trash2,
   Loader2,
   UtensilsCrossed,
-  Flame,
-  Leaf,
-  Menu, // Added for hamburger menu
-  X, // Added for close button
+  Menu,
+  X,
   ChevronDown
 } from "lucide-react";
 import { useCategoriesQuery } from "@/features/vendor/hooks/useMenuQuery";
 import { useCategoryMutation, useItemMutation } from "@/features/vendor/hooks/useMenuMutation";
 import { CategoryModal } from "@/features/vendor/components/CategoryModal";
 import { ItemDrawer } from "@/features/vendor/components/ItemDrawer";
-import { MenuCategory, MenuItem, CreateCategoryPayload, CreateMenuItemPayload, MenuItemStatus } from "@/features/vendor/types/menu.types";
+import { MenuCategory, MenuItem, MenuItemStatus } from "@/features/vendor/types/menu.types";
 
 const statusConfig = {
   AVAILABLE: { label: 'Available', color: 'bg-green-100 text-green-700' },
@@ -82,8 +79,8 @@ function VendorMenuPageInner() {
   const activeCategoryId = searchParams.get("category");
 
   const { categories, allItems, isLoadingCategories, isErrorCategories } = useCategoriesQuery();
-  const { createCategory, isCreatingCategory, updateCategory, isUpdatingCategory, deleteCategory, isDeletingCategory } = useCategoryMutation();
-  const { createItem, isCreatingItem, updateItem, isUpdatingItem, updateItemStatus, isUpdatingStatus, updatingStatusId, deleteItem, isDeletingItem } = useItemMutation();
+  const { createCategory, isCreatingCategory, updateCategory, isUpdatingCategory } = useCategoryMutation();
+  const { createItem, isCreatingItem, updateItem, isUpdatingItem, updateItemStatus, isUpdatingStatus, updatingStatusId } = useItemMutation();
 
   const [categoryModal, setCategoryModal] = useState<{ open: boolean, editing: MenuCategory | null }>({ open: false, editing: null });
   const [itemDrawer, setItemDrawer] = useState<{ open: boolean, editing: MenuItem | null }>({ open: false, editing: null });
@@ -161,7 +158,7 @@ function VendorMenuPageInner() {
           <div className="text-center py-20 lg:py-32 rounded-xl bg-white border-2 border-dashed border-stone-200">
             <UtensilsCrossed size={32} className="mx-auto text-stone-300"/>
             <h3 className="mt-4 text-lg font-semibold text-stone-700">No items in this category</h3>
-            <p className="mt-1 text-sm text-stone-500">Click "Add Item" to get started.</p>
+            <p className="mt-1 text-sm text-stone-500">Click &quot;Add Item&quot; to get started.</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">

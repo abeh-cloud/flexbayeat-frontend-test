@@ -2,12 +2,8 @@
 import React from "react";
 import {
   X,
-  ShoppingBag,
-  Heart,
-  User,
   MapPin,
   Phone,
-  Search,
   ChevronRight,
 } from "lucide-react";
 import Link from "next/link";

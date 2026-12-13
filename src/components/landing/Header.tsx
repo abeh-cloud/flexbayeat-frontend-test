@@ -1,11 +1,9 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import {
   Menu,
   Search,
   ShoppingBag,
-  Heart,
-  User,
   MapPin,
   Phone,
 } from "lucide-react";
@@ -15,20 +13,24 @@ import Link from "next/link";
 import { useProfileQuery } from "@/features/Auth/hooks/useProfileQuery";
 import { useCartQuery } from "@/features/Buyer/hooks/useCartQuery";
 
+const emptySubscribe = () => () => {};
+
 const Header: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   
-  // Hydration guard state
-  const [isMounted, setIsMounted] = useState<boolean>(false);
+  // Hydration guard state without setState-in-effect
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   const { user, isLoadingProfile: isLoading } = useProfileQuery();
   const { totalQuantity } = useCartQuery();
 
-  // Handle scroll monitoring AND set mount state safely
+  // Handle scroll monitoring
   useEffect(() => {
-    setIsMounted(true);
-
     const handleScroll = () => {
       if (window.scrollY > 20) {
         setIsScrolled(true);

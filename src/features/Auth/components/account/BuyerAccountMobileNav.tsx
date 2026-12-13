@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { User, ShoppingBag, MapPin, Settings, LogOut, List } from 'lucide-react';
+import { User, ShoppingBag, MapPin, LogOut, List } from 'lucide-react';
 import { useAuthMutation } from '@/features/Auth/hooks/useAuthMutation';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
 

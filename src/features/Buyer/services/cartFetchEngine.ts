@@ -5,15 +5,6 @@ import { Cart, UpdateCartPayload } from '../types/cart.types';
 
 const dev = process.env.NODE_ENV === 'development';
 
-const EMPTY_CART_FIELDS = {
-  cartItems: [],
-  subtotal: '0',
-  deliveryFee: '0',
-  serviceFee: '0',
-  taxes: '0',
-  total: '0',
-};
-
 export const cartFetchEngine = {
   getCart: async (): Promise<Cart | null> => {
     const res = await api.get<Cart | '' | null>(API_ROUTES.buyer.cart);

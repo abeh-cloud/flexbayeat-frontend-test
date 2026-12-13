@@ -71,3 +71,54 @@ export async function destroySessionAction(): Promise<{ success: boolean }> {
   cookieStore.delete('fb_otp_verified');
   return { success: true };
 }
+
+/**
+ * Server Action: Refreshes expired JWT access token using the httpOnly fb_refresh_token cookie.
+ * Works seamlessly from client Axios interceptors because httpOnly cookies cannot be read by js-cookie.
+ */
+export async function refreshSessionAction(): Promise<{ access_token: string | null }> {
+  const cookieStore = await cookies();
+  const refreshToken = cookieStore.get('fb_refresh_token')?.value;
+  if (!refreshToken) {
+    return { access_token: null };
+  }
+
+  const backendUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://3.250.40.253:5000').replace(/\/$/, '');
+
+  try {
+    const res = await fetch(`${backendUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) {
+      await destroySessionAction();
+      return { access_token: null };
+    }
+
+    const data = (await res.json()) as Partial<TokenResponseData>;
+    if (!data.access_token || !data.refresh_token) {
+      await destroySessionAction();
+      return { access_token: null };
+    }
+
+    await commitSessionAction({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+    });
+
+    return { access_token: data.access_token };
+  } catch {
+    return { access_token: null };
+  }
+}
+
+/**
+ * Server Action: Reads the httpOnly refresh token to pass to POST /auth/logout before clearing cookies.
+ */
+export async function getRefreshTokenForLogoutAction(): Promise<string | null> {
+  const cookieStore = await cookies();
+  return cookieStore.get('fb_refresh_token')?.value ?? null;
+}

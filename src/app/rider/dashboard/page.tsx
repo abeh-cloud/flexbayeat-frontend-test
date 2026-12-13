@@ -2,7 +2,7 @@
 'use client';
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Package, Bike, Wallet, Store, ArrowRight, MapPin } from 'lucide-react';
+import { Package, Wallet, Store, ArrowRight, MapPin } from 'lucide-react';
 import { useAssignedDeliveriesQuery } from '@/features/Rider/hooks/useRiderDeliveriesQuery';
 import { useRiderProfileQuery } from '@/features/Rider/hooks/useRiderProfileQuery';
 import { useRiderSocket } from '@/features/Rider/hooks/useRiderSocket';
@@ -21,7 +21,6 @@ import {
   RiderSlideOver,
   RiderStatSkeleton,
   RiderCardSkeleton,
-  RiderSkeleton,
 } from '@/features/Rider/components/RiderUI';
 import type { DeliveryTask } from '@/features/Rider/types';
 
@@ -172,11 +171,11 @@ export default function RiderDashboardPage() {
           </div>
         ) : (
           <div className="space-y-1.5">
-            {activeDeliveries.slice(0, 5).map((del) => {
+            {activeDeliveries.slice(0, 5).map((del, idx) => {
               const badge = badgeForStatus(del.status);
               return (
                 <button
-                  key={del.id ?? Math.random()}
+                  key={del.id ?? del.orderId ?? `active-del-${idx}`}
                   onClick={() => setSelectedDelivery(del)}
                   className="w-full bg-white border border-zinc-200/70 hover:border-zinc-300 transition-colors px-4 py-3 flex items-center justify-between gap-4 text-left"
                 >

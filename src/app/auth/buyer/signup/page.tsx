@@ -45,14 +45,16 @@ function BuyerSignupContent() {
   const method = (searchParams.get("method") as Method) || "email";
   const contact = searchParams.get("contact") || "";
 
-  // Direction for animation
+  // Direction for animation (React state-derived-from-props pattern, no effect needed)
   const currentIndex = STEP_ORDER.indexOf(step);
-  const [prevIndex, setPrevIndex] = React.useState(currentIndex);
-  const direction = currentIndex - prevIndex;
-
-  useEffect(() => {
-    setPrevIndex(currentIndex);
-  }, [currentIndex]);
+  const [stepAnim, setStepAnim] = React.useState({ index: currentIndex, direction: 0 });
+  if (stepAnim.index !== currentIndex) {
+    setStepAnim({
+      index: currentIndex,
+      direction: currentIndex - stepAnim.index,
+    });
+  }
+  const direction = stepAnim.direction;
 
   // Guard complete step — check cookie server-side
   useEffect(() => {

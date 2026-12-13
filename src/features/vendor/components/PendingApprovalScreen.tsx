@@ -22,7 +22,7 @@ export function PendingApprovalScreen() {
             Your vendor application is currently being reviewed by our team.
             This usually takes up to{" "}
             <span className="font-bold text-zinc-700">7 business days</span>.
-            We'll notify you by email or phone once a decision has been made.
+            We&apos;ll notify you by email or phone once a decision has been made.
           </p>
         </div>
 

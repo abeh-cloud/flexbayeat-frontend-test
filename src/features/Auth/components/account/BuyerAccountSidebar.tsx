@@ -3,29 +3,19 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { User, ShoppingBag, List, MapPin, Settings, LogOut } from 'lucide-react';
-import { useProfileQuery } from '@/features/Auth/hooks/useProfileQuery';
+import { User, ShoppingBag, List, MapPin, LogOut } from 'lucide-react';
 import { useAuthMutation } from '@/features/Auth/hooks/useAuthMutation';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
 
 const NAV_ITEMS = [
-  {label: "Overview", href: "/buyer/account/overview", icon: List},
-  { label: 'Orders',     href: '/buyer/account/orders',    icon: ShoppingBag },
-  { label: 'Addresses',  href: '/buyer/account/addresses', icon: MapPin },
-    { label: 'Profile',    href: '/buyer/account/profile',   icon: User },
-
-  // { label: 'Settings',   href: '/buyer/account/settings',  icon: Settings },
+  { label: 'Overview', href: '/buyer/account/overview', icon: List },
+  { label: 'Orders', href: '/buyer/account/orders', icon: ShoppingBag },
+  { label: 'Addresses', href: '/buyer/account/addresses', icon: MapPin },
+  { label: 'Profile', href: '/buyer/account/profile', icon: User },
 ];
-
-function getInitials(firstName?: string, lastName?: string): string {
-  const f = firstName?.[0]?.toUpperCase() ?? '';
-  const l = lastName?.[0]?.toUpperCase() ?? '';
-  return `${f}${l}` || '??';
-}
 
 export function BuyerAccountSidebar() {
   const pathname = usePathname();
-  const { user } = useProfileQuery();
   const { logout, isLoggingOut } = useAuthMutation();
   const [showLogout, setShowLogout] = useState(false);
 

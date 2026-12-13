@@ -2,15 +2,9 @@
 import { api } from "@/lib/api";
 import { API_ROUTES } from "@/lib/endpoints";
 import {
-  AdminAssignedOrder,
-  AdminAssignedRider,
   AdminAvailableRider,
-  AdminNestedOrder,
-  AdminOrderItem,
-  AdminOrderVendor,
   AdminProfile,
   AdminProfilePayload,
-  AdminUnassignedOrder,
   ApproveRiderPayload,
   ApproveVendorPayload,
   AssignedOrdersResponse,

@@ -1,7 +1,15 @@
 // src/features/Buyer/services/orderFetchEngine.ts
 import { api } from '@/lib/api';
 import { API_ROUTES } from '@/lib/endpoints';
-import { Order, CheckoutPayload, ReviewPayload } from '../types/order.types';
+import {
+  Order,
+  CheckoutPayload,
+  ReviewPayload,
+  InitiatePaymentPayload,
+  InitiatePaymentResponse,
+  PaymentStatusResponse,
+  CreateDisputePayload,
+} from '../types/order.types';
 import { Cart } from '../types/cart.types';
 
 const dev = process.env.NODE_ENV === 'development';
@@ -13,16 +21,82 @@ export const orderFetchEngine = {
   },
 
   getOrder: async (orderId: string): Promise<Order | undefined> => {
-    // No single-order GET endpoint exists yet — reusing the list and
-    // finding by id. Fine at low order volume; ask backend for
-    // GET /buyer/order/:id directly if this list ever gets large.
-    const orders = await orderFetchEngine.getOrders();
-    return orders.find((o) => o.id === orderId);
+    try {
+      const res = await api.get<Order>(API_ROUTES.buyer.order(orderId));
+      return res.data;
+    } catch {
+      const orders = await orderFetchEngine.getOrders();
+      return orders.find((o) => o.id === orderId || o.orderNumber === orderId);
+    }
   },
 
   checkout: async (payload: CheckoutPayload): Promise<Order> => {
     const res = await api.post<Order>(API_ROUTES.buyer.checkout, payload);
     if (dev) console.log('[Checkout] response:', res.data);
+    return res.data;
+  },
+
+  initiatePayment: async (
+    payload: InitiatePaymentPayload,
+  ): Promise<InitiatePaymentResponse> => {
+    const res = await api.post<InitiatePaymentResponse>(
+      API_ROUTES.payments.initiate,
+      payload,
+    );
+    return res.data;
+  },
+
+  checkPaymentStatus: async (
+    orderIdOrNumber: string,
+  ): Promise<PaymentStatusResponse> => {
+    const res = await api.get<PaymentStatusResponse>(
+      API_ROUTES.payments.status(orderIdOrNumber),
+    );
+    return res.data;
+  },
+
+  retryPayment: async (
+    orderId: string,
+    phone?: string,
+  ): Promise<InitiatePaymentResponse> => {
+    const res = await api.post<InitiatePaymentResponse>(
+      API_ROUTES.payments.retry(orderId),
+      phone ? { phone } : {},
+    );
+    return res.data;
+  },
+
+  cancelOrder: async (
+    orderId: string,
+    reason: string,
+  ): Promise<{ success: boolean; message: string }> => {
+    const res = await api.post<{ success: boolean; message: string }>(
+      API_ROUTES.payments.cancelOrder(orderId),
+      { reason },
+    );
+    return res.data;
+  },
+
+  confirmDelivery: async (
+    orderId: string,
+    notes?: string,
+  ): Promise<{ success: boolean; message?: string }> => {
+    const res = await api.post<{ success: boolean; message?: string }>(
+      API_ROUTES.payments.confirmDelivery(orderId),
+      notes ? { notes } : {},
+    );
+    return res.data;
+  },
+
+  openDispute: async (payload: CreateDisputePayload): Promise<unknown> => {
+    const formData = new FormData();
+    formData.append('orderId', payload.orderId);
+    formData.append('issueType', payload.issueType);
+    formData.append('description', payload.description);
+    if (payload.files && payload.files.length > 0) {
+      payload.files.forEach((file) => formData.append('files', file));
+    }
+    const res = await api.post(API_ROUTES.disputes.base, formData);
     return res.data;
   },
 

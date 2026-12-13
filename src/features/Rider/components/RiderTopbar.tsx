@@ -1,7 +1,7 @@
 // src/features/Rider/components/RiderTopbar.tsx
 'use client';
 import React from 'react';
-import { Menu, LogOut, Crosshair } from 'lucide-react';
+import { Menu, LogOut } from 'lucide-react';
 import { useRiderProfileQuery } from '../hooks/useRiderProfileQuery';
 import { useAuthMutation } from '@/features/Auth/hooks/useAuthMutation';
 import type { GpsStatus } from '../hooks/useRiderLocation';

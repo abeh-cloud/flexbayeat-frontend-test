@@ -3,7 +3,6 @@
 import Image from 'next/image';
 import { MenuItem } from '../types/vendor.types';
 import { useCartMutation } from '../hooks/useCartMutation';
-import { MealDetailSheet } from './MealDetailSheet';
 
 function formatPrice(price: string): string {
   const n = Number(price);

@@ -39,27 +39,79 @@ export interface OrderDeliveryAddress {
   updatedAt: string;
 }
 
-// UNCONFIRMED — every order so far has payment: null and review: null.
-// Typed loosely until a real value comes through.
+export type PaymentMethodType = 'MTN_MOBILE_MONEY' | 'ORANGE_MONEY' | 'COD';
+
+export type PaymentStatusType =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'SUCCESS'
+  | 'FAILED'
+  | 'REFUNDED'
+  | 'PARTIALLY_REFUNDED'
+  | 'CANCELLED';
+
+export type EscrowStatusType =
+  | 'HELD'
+  | 'RELEASED'
+  | 'REFUNDED'
+  | 'FROZEN'
+  | 'DISPUTED';
+
 export interface OrderPayment {
-  [key: string]: unknown;
+  id: string;
+  amount: string;
+  currency: string;
+  method: string;
+  status: PaymentStatusType;
+  gatewayTransactionId?: string | null;
+  gatewayReference?: string | null;
+  retryCount?: number;
+  failureReason?: string | null;
+  confirmedAt?: string | null;
+}
+
+export interface OrderEscrow {
+  id: string;
+  amount: string;
+  currency: string;
+  status: EscrowStatusType;
+  heldAt?: string;
+  releasedAt?: string | null;
+  frozenAt?: string | null;
+  frozenReason?: string | null;
+}
+
+export interface OrderDispute {
+  id: string;
+  ticketNumber?: string;
+  issueType: string;
+  status: string;
+  description: string;
+  resolution?: string | null;
+  createdAt?: string;
 }
 
 export interface OrderReview {
+  id?: string;
+  vendorRating?: number;
+  riderRating?: number | null;
+  comment?: string | null;
   [key: string]: unknown;
 }
 
-// Only "PENDING" has been observed. Not inventing the rest of the state
-// machine — treat as an open string, but these are the values seen/expected
-// based on the timestamp fields the order carries (acceptedAt, readyAt, etc.)
 export type OrderStatus =
   | 'PENDING'
   | 'ACCEPTED'
+  | 'REJECTED'
   | 'PREPARING'
   | 'READY'
+  | 'READY_FOR_PICKUP'
+  | 'RIDER_ASSIGNED'
+  | 'PICKED_UP'
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
   | 'CANCELLED'
+  | 'DISPUTED'
   | (string & {});
 
 export interface Order {
@@ -94,12 +146,64 @@ export interface Order {
   deliveryAddress: OrderDeliveryAddress;
   review: OrderReview | null;
   payment: OrderPayment | null;
+  escrow?: OrderEscrow | null;
+  dispute?: OrderDispute | null;
 }
 
 export interface CheckoutPayload {
   deliveryAddressId: string;
   promoCode?: string;
   specialInstructions?: string;
+  paymentMethod?: 'MTN_MOBILE_MONEY' | 'ORANGE_MONEY';
+}
+
+export interface InitiatePaymentPayload {
+  orderId: string;
+  phone?: string;
+  method?: 'MTN_MOBILE_MONEY' | 'ORANGE_MONEY';
+  channel?: 'FAPSHI';
+  locale?: 'en' | 'fr';
+}
+
+export interface InitiatePaymentResponse {
+  paymentId: string;
+  orderNumber: string;
+  amount: number;
+  feeAmount: number;
+  chargedAmount: number;
+  channel: string;
+  directPay?: boolean;
+  requiresRedirect?: boolean;
+  transId?: string;
+  paymentUrl?: string;
+  paymentLink?: string;
+  message: string;
+}
+
+export interface PaymentStatusResponse {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: string;
+  paymentStatus: PaymentStatusType;
+  verified: boolean;
+  fapshiStatus?: string;
+}
+
+export type DisputeIssueType =
+  | 'MISSING_ITEM'
+  | 'WRONG_ITEM'
+  | 'POOR_QUALITY'
+  | 'LATE_DELIVERY'
+  | 'NOT_DELIVERED'
+  | 'PAYMENT_ISSUE'
+  | 'RIDER_BEHAVIOUR'
+  | 'OTHER';
+
+export interface CreateDisputePayload {
+  orderId: string;
+  issueType: DisputeIssueType;
+  description: string;
+  files?: File[];
 }
 
 export interface ReviewPayload {

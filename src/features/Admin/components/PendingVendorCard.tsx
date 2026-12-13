@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, Building, MapPin, Calendar, FileText, Percent, MessageSquare, Check, X } from 'lucide-react';
+import { Loader2, MapPin, Calendar, FileText, Percent, Check, X } from 'lucide-react';
 import { PendingVendor } from '../types';
 import { useApprovalMutation } from '../hooks/useApprovalMutation';
 import Image from 'next/image';
@@ -40,7 +40,7 @@ export function PendingVendorCard({ vendor }: PendingVendorCardProps) {
     register: registerApprove,
     handleSubmit: handleApproveSubmit,
     formState: { errors: approveErrors },
-  } = useForm<ApproveFormInput, any, ApproveFormOutput>({
+  } = useForm<ApproveFormInput, unknown, ApproveFormOutput>({
     resolver: zodResolver(approveSchema),
     defaultValues: { commissionRate: 0.15 },
   });

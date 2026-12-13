@@ -3,14 +3,15 @@
 
 import { usePendingVendorsQuery } from '@/features/Admin/hooks/usePendingVendorsQuery';
 import { useApprovalMutation } from '@/features/Admin/hooks/useApprovalMutation';
-import { DataTable, StatusBadge, Pagination } from '@/features/Admin/components/DataTable';
+import { DataTable, StatusBadge } from '@/features/Admin/components/DataTable';
 import type { Column } from '@/features/Admin/components/DataTable';
 import type { PendingVendor } from '@/features/Admin/types';
-import { AlertCircle, Store, MapPin, Calendar, FileText, Loader2 } from 'lucide-react';
+import { Store, MapPin, Calendar, FileText, Loader2 } from 'lucide-react';
 import { useState } from 'react';
+import Image from 'next/image';
 
 export default function PendingVendorsPage() {
-  const { pendingVendors, isLoading, isError, error, refetch } = usePendingVendorsQuery();
+  const { pendingVendors, isLoading, refetch } = usePendingVendorsQuery();
   const { approveVendor, isApprovingVendor, approvingVendorId } = useApprovalMutation();
   const [actionVendor, setActionVendor] = useState<PendingVendor | null>(null);
   const [actionType, setActionType] = useState<'approve' | 'reject' | null>(null);
@@ -43,9 +44,9 @@ export default function PendingVendorsPage() {
       label: 'Business',
       render: (v) => (
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-zinc-100 flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="relative w-9 h-9 rounded-lg bg-zinc-100 flex items-center justify-center shrink-0 overflow-hidden">
             {v.logoUrl ? (
-              <img src={v.logoUrl} alt="" className="w-full h-full object-cover" />
+              <Image src={v.logoUrl} alt="" fill sizes="36px" unoptimized className="object-cover" />
             ) : (
               <Store size={15} className="text-zinc-400" />
             )}

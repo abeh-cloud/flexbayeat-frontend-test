@@ -1,7 +1,7 @@
 // src/features/Vendor/components/ItemDrawer.tsx
 "use client";
 import React, { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -39,7 +39,6 @@ const schema = z.object({
 });
 // image handled outside RHF — File instances get stripped by Zod resolver
 
-type FormValues = z.infer<typeof schema>;
 type FormInput = z.input<typeof schema>;
 type FormOutput = z.output<typeof schema>;
 
@@ -74,17 +73,28 @@ export function ItemDrawer({
 }: ItemDrawerProps) {
   const isEditing = !!editingItem;
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const imageFileRef = useRef<File | null>(null); // stored outside RHF — Zod strips File instances
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [trackedItemId, setTrackedItemId] = useState<string | null>(
+    editingItem?.id ?? null,
+  );
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [localImagePreview, setLocalImagePreview] = useState<string | null>(null);
+
+  if ((editingItem?.id ?? null) !== trackedItemId) {
+    setTrackedItemId(editingItem?.id ?? null);
+    setSelectedFile(null);
+    setLocalImagePreview(null);
+  }
+
+  const imagePreview = localImagePreview ?? editingItem?.imageUrl ?? null;
 
   const {
     register,
     handleSubmit,
     reset,
     setValue,
-    watch,
+    control,
     formState: { errors },
-  } = useForm<FormInput, any, FormOutput>({
+  } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
     defaultValues: {
       isSpicy: false,
@@ -93,8 +103,8 @@ export function ItemDrawer({
     },
   });
 
-  const isSpicy = watch("isSpicy");
-  const isVegetarian = watch("isVegetarian");
+  const isSpicy = useWatch({ control, name: "isSpicy" });
+  const isVegetarian = useWatch({ control, name: "isVegetarian" });
 
   useEffect(() => {
     if (editingItem) {
@@ -109,7 +119,6 @@ export function ItemDrawer({
         isVegetarian: editingItem.isVegetarian,
         status: editingItem.status,
       });
-      setImagePreview(editingItem.imageUrl ?? null);
     } else {
       reset({
         menuCategoryId: defaultCategoryId ?? "",
@@ -120,16 +129,14 @@ export function ItemDrawer({
         isVegetarian: false,
         status: "AVAILABLE",
       });
-      setImagePreview(null);
-      imageFileRef.current = null;
     }
   }, [editingItem, defaultCategoryId, reset]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    imageFileRef.current = file; // store directly, bypass RHF/Zod
-    setImagePreview(URL.createObjectURL(file));
+    setSelectedFile(file);
+    setLocalImagePreview(URL.createObjectURL(file));
   };
 
   const handleFormSubmit = (values: FormOutput) => {
@@ -143,7 +150,7 @@ export function ItemDrawer({
       isSpicy: values.isSpicy,
       isVegetarian: values.isVegetarian,
       sortOrder: undefined,
-      image: imageFileRef.current ?? undefined, // read from ref, not RHF
+      image: selectedFile ?? undefined,
     });
   };
 

@@ -2,26 +2,12 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  ArrowRight,
-  BarChart2,
-  CheckCircle,
   Clock,
   DollarSign,
   Loader2,
   Package,
   Star,
-  Users,
 } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from 'recharts';
 import { useVendorProfileQuery } from '@/features/vendor/hooks/useVendorProfileQuery';
 import {
   useActiveOrdersQuery,
@@ -112,7 +98,7 @@ export default function VendorOverviewPage() {
           Welcome back, {vendorProfile?.businessName || '...'}!
         </h1>
         <p className="text-stone-500 mt-1">
-          Here's a snapshot of your business performance.
+          Here&apos;s a snapshot of your business performance.
         </p>
       </div>
 

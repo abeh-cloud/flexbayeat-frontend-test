@@ -1,7 +1,7 @@
 // src/features/Vendor/components/VendorProfileForm.tsx
 'use client';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -80,7 +80,6 @@ export function VendorProfileForm({ vendorProfile, onSuccess, isLoading }: Vendo
   const [suggestions, setSuggestions] = useState<GeoapifyFeature[]>([]);
   const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
-  const [showMap, setShowMap] = useState(!!(vendorProfile.latitude && vendorProfile.longitude));
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [newDocFiles, setNewDocFiles] = useState<File[]>([]);
@@ -94,7 +93,7 @@ export function VendorProfileForm({ vendorProfile, onSuccess, isLoading }: Vendo
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -111,12 +110,9 @@ export function VendorProfileForm({ vendorProfile, onSuccess, isLoading }: Vendo
     },
   });
 
-  const lat = watch('latitude');
-  const lng = watch('longitude');
-
-  useEffect(() => {
-    if (lat && lng) setShowMap(true);
-  }, [lat, lng]);
+  const lat = useWatch({ control, name: 'latitude' });
+  const lng = useWatch({ control, name: 'longitude' });
+  const showMap = Boolean(lat && lng);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -169,7 +165,6 @@ export function VendorProfileForm({ vendorProfile, onSuccess, isLoading }: Vendo
   const clearSearch = () => {
     setQuery('');
     setSuggestions([]);
-    setShowMap(false);
     setValue('addressLine1', '');
     setValue('city', '');
     setValue('region', '');

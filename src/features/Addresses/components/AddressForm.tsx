@@ -1,7 +1,7 @@
 // src/features/Addresses/components/AddressForm.tsx
 'use client';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Search, LocateFixed, Loader2, X, MapPin } from 'lucide-react';
@@ -65,31 +65,27 @@ export function AddressForm({
   const [suggestions, setSuggestions] = useState<GeoapifyFeature[]>([]);
   const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
-  const [showMap, setShowMap] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suggestionsRef = useRef<HTMLDivElement>(null);
 
   const {
-  register,
-  handleSubmit,
-  setValue,
-  watch,
-  formState: { errors },
-} = useForm<FormValues>({
-  resolver: zodResolver(schema),
-  defaultValues: {
-    country: 'CMR',
-    isDefault: false,
-    ...defaultValues,
-  },
-});
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      country: 'CMR',
+      isDefault: false,
+      ...defaultValues,
+    },
+  });
 
-  const lat = watch('latitude');
-  const lng = watch('longitude');
-
-  useEffect(() => {
-    if (lat && lng) setShowMap(true);
-  }, [lat, lng]);
+  const lat = useWatch({ control, name: 'latitude' });
+  const lng = useWatch({ control, name: 'longitude' });
+  const showMap = Boolean(lat && lng);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -150,7 +146,6 @@ export function AddressForm({
   const clearSearch = () => {
     setQuery('');
     setSuggestions([]);
-    setShowMap(false);
     setValue('addressLine1', '');
     setValue('city', '');
     setValue('region', '');

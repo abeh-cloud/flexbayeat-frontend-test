@@ -2,35 +2,53 @@
 import { io, Socket } from 'socket.io-client';
 
 let socket: Socket | null = null;
+let socketToken: string | undefined = undefined;
 
 const getSocketUrl = (): string => {
-  const envUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://3.250.40.253:5000';
-  if (typeof window !== 'undefined' && window.location.protocol === 'https:' && envUrl.startsWith('http://')) {
-    // If loaded over HTTPS, attempt HTTPS scheme for socket handshake to avoid browser Mixed Content block
-    return envUrl.replace(/^http:/, 'https:');
-  }
-  return envUrl;
+  const rawUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://3.250.40.253:5000').replace(/\/$/, '');
+  const baseUrl =
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    rawUrl.startsWith('http://')
+      ? rawUrl.replace(/^http:/, 'https:')
+      : rawUrl;
+
+  // Backend EventsGateway listens on the '/events' namespace
+  return baseUrl.endsWith('/events') ? baseUrl : `${baseUrl}/events`;
 };
 
-const SOCKET_URL = getSocketUrl();
+const readSessionToken = (): string | undefined => {
+  if (typeof document === 'undefined') return undefined;
+  return document.cookie
+    .split('; ')
+    .find((r) => r.startsWith('fb_session='))
+    ?.split('=')[1];
+};
 
 /**
- * Get or create the singleton socket.io connection.
- * Automatically attaches the JWT from the global fb_session cookie.
+ * Get or create the singleton socket.io connection on '/events'.
+ * Automatically attaches the JWT from fb_session cookie and joins user/role rooms on connect.
  */
 export function getSocket(): Socket {
-  if (socket?.connected) return socket;
+  const currentToken = readSessionToken();
 
-  const token =
-    typeof document !== 'undefined'
-      ? document.cookie
-          .split('; ')
-          .find((r) => r.startsWith('fb_session='))
-          ?.split('=')[1]
-      : undefined;
+  // If user switched sessions/tokens, reset socket so WsGuard authenticates the new JWT
+  if (socket && currentToken !== socketToken) {
+    disconnectSocket();
+  }
 
-  socket = io(SOCKET_URL, {
-    auth: { token },
+  if (socket) {
+    if (!socket.connected) {
+      socket.connect();
+    }
+    return socket;
+  }
+
+  socketToken = currentToken;
+  const socketUrl = getSocketUrl();
+
+  socket = io(socketUrl, {
+    auth: { token: currentToken },
     transports: ['websocket', 'polling'],
     reconnection: true,
     reconnectionAttempts: 10,
@@ -40,7 +58,11 @@ export function getSocket(): Socket {
 
   socket.on('connect', () => {
     if (process.env.NODE_ENV === 'development') {
-      console.log('[socket] connected:', socket?.id);
+      console.log('[socket] connected to /events:', socket?.id);
+    }
+    // Subscribe to user-<id> and buyer/vendor/rider-<id> rooms on backend EventsGateway
+    if (readSessionToken()) {
+      socket?.emit('joinRooms');
     }
   });
 
@@ -67,5 +89,6 @@ export function disconnectSocket(): void {
     socket.removeAllListeners();
     socket.disconnect();
     socket = null;
+    socketToken = undefined;
   }
 }

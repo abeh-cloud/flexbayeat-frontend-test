@@ -10,15 +10,14 @@ import {
   Loader2,
   RefreshCw,
   AlertCircle,
-  Phone,
   User,
-  Receipt,
 } from "lucide-react";
 import {
   useActiveOrdersQuery,
   useOrderHistoryQuery,
 } from "@/features/vendor/hooks/useOrdersQuery";
 import { useOrdersMutation } from "@/features/vendor/hooks/useOrdersMutation";
+import { useVendorSocket } from "@/features/vendor/hooks/useVendorSocket";
 import { Order, OrderStatus } from "@/features/vendor/types/orders.types";
 import { format } from 'date-fns';
 
@@ -196,8 +195,9 @@ const EmptyState = ({ tab }: { tab: Tab }) => (
 type Tab = "active" | "history";
 
 export default function VendorOrdersPage() {
+  useVendorSocket();
   const [activeTab, setActiveTab] = useState<Tab>("active");
-  const { activeOrders, isLoadingActiveOrders, isErrorActiveOrders, refetchActiveOrders } = useActiveOrdersQuery();
+  const { activeOrders, isLoadingActiveOrders, refetchActiveOrders } = useActiveOrdersQuery();
   const { orderHistory, isLoadingHistory } = useOrderHistoryQuery();
   const { acceptOrder, isAccepting, acceptingId, rejectOrder, isRejecting, rejectingId, updateOrderStatus, isUpdatingStatus, updatingStatusId } = useOrdersMutation();
 

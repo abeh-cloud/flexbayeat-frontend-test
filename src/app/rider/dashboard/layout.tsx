@@ -1,6 +1,6 @@
 // src/app/rider/dashboard/layout.tsx
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useRiderAccessStatus } from '@/features/Rider/hooks/useRiderAccessStatus';
@@ -20,14 +20,19 @@ function getPageTitle(pathname: string): string {
   return 'Dashboard';
 }
 
+const emptySubscribe = () => () => {};
+
 export default function RiderDashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   // Hydration guard — js-cookie reads document.cookie which doesn't exist on server
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   const { state, isLoading, rejectionReason } = useRiderAccessStatus();
   const [sidebarOpen, setSidebarOpen] = useState(false);

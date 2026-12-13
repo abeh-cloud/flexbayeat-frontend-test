@@ -32,7 +32,6 @@ import {
   RiderModal,
   RiderSlideOver,
   RiderCardSkeleton,
-  RiderDropdownActions,
 } from '@/features/Rider/components/RiderUI';
 
 const STATUS_LABELS: Record<DeliveryStatus, string> = {
@@ -485,7 +484,6 @@ function ActiveDeliveryDetail({
 }) {
   const { updateDeliveryStatus, confirmPickupAsync, isConfirmingPickup, reportIssueAsync, isReportingIssue } =
     useRiderMutation();
-  const [confirmingPickup, setConfirmingPickup] = useState(false);
   const [issueModal, setIssueModal] = useState(false);
   const [issueText, setIssueText] = useState('');
 
@@ -519,10 +517,10 @@ function ActiveDeliveryDetail({
     const nextStatus = STATUS_FLOW[nextIdx];
 
     if (nextStatus === 'PICKED_UP') {
-      setConfirmingPickup(true);
-      confirmPickupAsync(
-        { id: delivery.id, payload: { pickupNotes: 'Items collected' } },
-      ).finally(() => setConfirmingPickup(false));
+      confirmPickupAsync({
+        id: delivery.id,
+        payload: { pickupNotes: 'Items collected' },
+      });
     } else {
       updateDeliveryStatus({ id: delivery.id, payload: { status: nextStatus } });
     }
