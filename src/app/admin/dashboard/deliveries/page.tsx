@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   Package,
@@ -48,7 +48,7 @@ const STATUS_OPTIONS = [
 
 type Tab = "unassigned" | "assigned" | "riders";
 
-export default function AdminDeliveriesPage() {
+function AdminDeliveriesContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const tabParam = searchParams.get("tab") as Tab | null;
@@ -764,5 +764,13 @@ function InfoRow({
       </div>
       <span className="text-xs text-zinc-800 font-medium">{value}</span>
     </div>
+  );
+}
+
+export default function AdminDeliveriesPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-xs text-zinc-400">Loading deliveries...</div>}>
+      <AdminDeliveriesContent />
+    </Suspense>
   );
 }

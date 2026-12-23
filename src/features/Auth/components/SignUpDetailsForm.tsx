@@ -76,9 +76,11 @@ export function SignUpDetailsForm({
         ...(method === "phone" ? { phone: contact } : { email: contact }),
       });
       router.replace(redirectTo);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setServerError(
-        err?.message || "Registration failed. Please check your information and try again."
+        err instanceof Error
+          ? err.message
+          : "Registration failed. Please check your information and try again.",
       );
     }
   };

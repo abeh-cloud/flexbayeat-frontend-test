@@ -3,8 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Store, UtensilsCrossed, Star, Search, Loader2 } from 'lucide-react';
-import type { SearchItem, SearchFilterType, SearchItemType } from '../types';
+import { Store, UtensilsCrossed, Star, Search } from 'lucide-react';
+import type { SearchItem, SearchFilterType } from '../types';
 
 interface Props {
   items: SearchItem[];

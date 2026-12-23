@@ -82,9 +82,24 @@ export function useRiderMutation() {
   const acceptDeliveryMutation = useMutation({
     mutationFn: (payload: AcceptDeliveryDto) =>
       riderFetchEngine.acceptDelivery(payload),
-    onSuccess: () => {
-      toast.success('Delivery accepted!', { duration: 4000 });
+    onSuccess: (data) => {
+      toast.success('Delivery accepted!', {
+        description: data?.navigation?.restaurant?.googleMapsUrl
+          ? 'Opening route to restaurant in Google Maps…'
+          : undefined,
+        duration: 4000,
+      });
       invalidateDeliveries();
+      if (
+        typeof window !== 'undefined' &&
+        data?.navigation?.restaurant?.googleMapsUrl
+      ) {
+        window.open(
+          data.navigation.restaurant.googleMapsUrl,
+          '_blank',
+          'noopener,noreferrer',
+        );
+      }
     },
     onError: (error: Error) => {
       if (dev) console.error('[acceptDelivery]', error);
@@ -164,9 +179,14 @@ export function useRiderMutation() {
     mutationFn: (payload: RequestPayoutPayload) =>
       riderFetchEngine.requestPayout(payload),
     onSuccess: () => {
-      toast.success('Payout requested!', { duration: 5000 });
+      toast.success('Withdrawal request submitted!', {
+        description: 'Your payout is queued for Mobile Money disbursement.',
+        duration: 5000,
+      });
+      queryClient.invalidateQueries({ queryKey: ['rider-wallet'] });
       queryClient.invalidateQueries({ queryKey: ['rider-payouts'] });
       queryClient.invalidateQueries({ queryKey: ['rider-earnings-summary'] });
+      invalidateProfile();
     },
     onError: (error: Error) => {
       if (dev) console.error('[requestPayout]', error);

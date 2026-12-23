@@ -257,11 +257,12 @@ api.interceptors.response.use(
       console.error(`[API Error] ${status} ${reqUrl}:`, data);
     }
 
-    const finalError = new Error(parsedErrorMessage);
-    (finalError as any).statusCode = status;
-    (finalError as any).status = status;
-    (finalError as any).response = error.response;
-    (finalError as any).data = data;
+    const finalError = Object.assign(new Error(parsedErrorMessage), {
+      statusCode: status,
+      status,
+      response: error.response,
+      data,
+    });
     return Promise.reject(finalError);
   }
 );

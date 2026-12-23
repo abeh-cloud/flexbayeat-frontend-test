@@ -31,7 +31,9 @@ export function useApprovalMutation() {
       toast.success(payload.approved ? 'Vendor approved' : 'Vendor rejected', {
         duration: 4000,
       });
-      queryClient.refetchQueries({ queryKey: ['admin-pending-vendors'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-pending-vendors'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-vendors'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-vendor-documents'] });
     },
     onError: (error: Error) => {
       if (process.env.NODE_ENV === 'development') {
@@ -55,7 +57,9 @@ export function useApprovalMutation() {
       toast.success(payload.approved ? 'Rider approved' : 'Rider rejected', {
         duration: 4000,
       });
-      queryClient.refetchQueries({ queryKey: ['admin-pending-riders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-pending-riders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-riders'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-rider-documents'] });
     },
     onError: (error: Error) => {
       if (process.env.NODE_ENV === 'development') {

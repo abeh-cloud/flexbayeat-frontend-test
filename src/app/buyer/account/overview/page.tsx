@@ -99,6 +99,7 @@ const OrderCard = ({ order }: { order: Order }) => {
           <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Vendor logo or placeholder */}
             {order.vendorProfile?.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={order.vendorProfile.logoUrl}
                 alt={order.vendorProfile.businessName}

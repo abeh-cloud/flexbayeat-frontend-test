@@ -15,7 +15,10 @@ function getPageTitle(pathname: string): string {
   if (pathname === '/vendor/dashboard') return 'Overview';
   if (pathname.startsWith('/vendor/dashboard/orders')) return 'Orders';
   if (pathname.startsWith('/vendor/dashboard/menu')) return 'Menu';
-  if (pathname.startsWith('/vendor/dashboard/earnings')) return 'Earnings';
+  if (pathname.startsWith('/vendor/dashboard/analytic')) return 'Analytics';
+  if (pathname.startsWith('/vendor/dashboard/earnings')) return 'Wallet & Payouts';
+  if (pathname.startsWith('/vendor/dashboard/profile')) return 'Profile';
+  if (pathname.startsWith('/vendor/dashboard/notifications')) return 'Notifications';
   if (pathname.startsWith('/vendor/dashboard/settings')) return 'Settings';
   return 'Dashboard';
 }

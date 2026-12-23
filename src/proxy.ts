@@ -7,15 +7,20 @@ const ROLE_DASHBOARDS: Record<string, string> = {
   VENDOR: '/vendor/dashboard',
   RIDER:  '/rider/dashboard',
   ADMIN:  '/admin/dashboard',
+  OPERATIONS: '/admin/dashboard',
+  SUPPORT_STAFF: '/admin/dashboard',
+  FINANCE: '/admin/dashboard',
   BUYER:  '/buyer/account',
 };
 
+const ADMIN_STAFF_ROLES = new Set(['ADMIN', 'OPERATIONS', 'SUPPORT_STAFF', 'FINANCE']);
+
 // ── Route ownership ───────────────────────────────────────────────────────────
 // Which role exclusively owns each path prefix
-const ROLE_ROUTES: { prefix: string; role: string }[] = [
+const ROLE_ROUTES: { prefix: string; role: string; allowedRoles?: Set<string> }[] = [
   { prefix: '/vendor', role: 'VENDOR' },
   { prefix: '/rider',  role: 'RIDER'  },
-  { prefix: '/admin',  role: 'ADMIN'  },
+  { prefix: '/admin',  role: 'ADMIN', allowedRoles: ADMIN_STAFF_ROLES },
 ];
 
 // Auth pages — always public, never redirect even if logged in
@@ -65,7 +70,10 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
     // Wrong role → redirect to their actual dashboard
-    if (userRole !== ownedRoute.role) {
+    const isAllowedRole = ownedRoute.allowedRoles
+      ? Boolean(userRole && ownedRoute.allowedRoles.has(userRole))
+      : userRole === ownedRoute.role;
+    if (!isAllowedRole) {
       const destination = userRole && ROLE_DASHBOARDS[userRole]
         ? ROLE_DASHBOARDS[userRole]
         : '/';

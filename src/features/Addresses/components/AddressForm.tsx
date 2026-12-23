@@ -13,7 +13,6 @@ import {
   reverseGeocode,
   staticMapUrl,
   GooglePlacePrediction,
-  GooglePlaceDetails,
 } from '@/lib/googleMaps';
 
 const schema = z.object({

@@ -4,6 +4,8 @@
 export type VendorStatus =
   | 'PENDING_APPROVAL'
   | 'APPROVED'
+  | 'ACTIVE'
+  | 'INACTIVE'
   | 'REJECTED'
   | 'SUSPENDED';
 
@@ -59,26 +61,53 @@ export interface PendingVendor {
   updatedAt: string;
   deletedAt: string | null;
   documents: VendorDocument[];
-  openingHours: unknown[];
-  menuCategories: unknown[];
-  menuItems: unknown[];
+  openingHours?: unknown[];
+  menuCategories?: unknown[];
+  menuItems?: unknown[];
   wallet: VendorWallet | null;
+  user?: {
+    id?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  _count?: {
+    orders?: number;
+    menuItems?: number;
+  };
 }
 
 // Copied from src/features/Rider/types.tsx
 export type VehicleType = 'BICYCLE' | 'MOTORCYCLE' | 'CAR' | 'VAN';
-export type RiderStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+export type RiderStatus =
+  | 'PENDING_VERIFICATION'
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'ACTIVE'
+  | 'INACTIVE'
+  | 'REJECTED'
+  | 'SUSPENDED';
+
+export interface RiderUploadedDocument {
+  documentType: string;
+  fileUrl: string;
+}
 
 // Copied from src/features/Rider/types.tsx and renamed to PendingRider
 export interface PendingRider {
   id: string;
   userId: string;
-  nationalId: string | null;
-  license: string | null;
+  nationalId?: string | null;
+  license?: string | null;
+  nationalIdUrl?: string | null;
+  licenseUrl?: string | null;
+  licenseNumber?: string | null;
   vehicleType: VehicleType;
   vehiclePlate: string;
   vehicleModel: string;
   status: RiderStatus;
+  backgroundCheckDone?: boolean;
   rejectionReason?: string | null;
   suspensionReason?: string | null;
   documentsVerified?: boolean;
@@ -86,6 +115,22 @@ export interface PendingRider {
   longitude?: number | null;
   createdAt: string;
   updatedAt?: string;
+  documents?: RiderUploadedDocument[];
+  user?: {
+    id?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  wallet?: {
+    balance?: number | string;
+    currency?: string;
+  } | null;
+  _count?: {
+    deliveries?: number;
+    orders?: number;
+  };
 }
 
 // New types for Admin feature
@@ -271,4 +316,198 @@ export interface AssignedOrdersResponse {
   page?: number;
   limit?: number;
   totalPages?: number;
+}
+
+// ── Admin Vendor & Rider Directory + Document Verification ──────────────────
+
+export interface AdminVendorsListResponse {
+  vendors: PendingVendor[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface AdminVendorDocumentsResponse {
+  vendorProfileId: string;
+  businessName: string;
+  status: VendorStatus;
+  documentsVerified: boolean;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  user?: {
+    id?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  documents: VendorDocument[];
+}
+
+export interface VerifyVendorDocumentResponse {
+  message: string;
+  document: VendorDocument;
+  allDocumentsVerified: boolean;
+}
+
+export interface AdminRidersListResponse {
+  riders: PendingRider[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface AdminRiderDocumentsResponse {
+  riderProfileId: string;
+  status: RiderStatus;
+  backgroundCheckDone: boolean;
+  vehicleType: VehicleType;
+  vehiclePlate: string;
+  vehicleModel: string;
+  nationalIdUrl: string | null;
+  licenseUrl: string | null;
+  user?: {
+    id?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
+  documents: RiderUploadedDocument[];
+}
+
+// ── Admin Full Order Oversight ──────────────────────────────────────────────
+
+export interface AdminOrdersQueryParams {
+  status?: string;
+  paymentStatus?: string;
+  vendorProfileId?: string;
+  riderProfileId?: string;
+  buyerProfileId?: string;
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AdminOrderFinancialBreakdown {
+  subtotal: number;
+  commissionRate: number;
+  vendorCommission: number;
+  vendorNetEarnings: number;
+  deliveryFee: number;
+  deliveryCommission: number;
+  riderNetEarnings: number;
+  serviceFee: number;
+  taxes: number;
+  discount: number;
+  totalPaidByCustomer: number;
+  totalPlatformRevenue: number;
+}
+
+export interface AdminOrderRecord {
+  id: string;
+  orderNumber: string;
+  status: string;
+  subtotal: string | number;
+  deliveryFee: string | number;
+  serviceFee: string | number;
+  taxes: string | number;
+  discount: string | number;
+  total: string | number;
+  commissionRate?: string | number | null;
+  specialInstructions?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  deliveredAt?: string | null;
+  buyerProfile?: {
+    id: string;
+    user?: {
+      id?: string;
+      firstName?: string | null;
+      lastName?: string | null;
+      email?: string | null;
+      phone?: string | null;
+    };
+  };
+  vendorProfile?: {
+    id: string;
+    businessName: string;
+    city?: string | null;
+    addressLine1?: string | null;
+    user?: {
+      firstName?: string | null;
+      lastName?: string | null;
+      email?: string | null;
+      phone?: string | null;
+    };
+  };
+  riderProfile?: {
+    id: string;
+    vehicleType?: string;
+    vehiclePlate?: string;
+    user?: {
+      firstName?: string | null;
+      lastName?: string | null;
+      email?: string | null;
+      phone?: string | null;
+    };
+  } | null;
+  deliveryAddress?: AdminDeliveryAddress;
+  orderItems?: AdminOrderItem[];
+  payment?: {
+    id: string;
+    status: string;
+    method: string;
+    amount: string | number;
+    refundedAmount?: string | number | null;
+    gatewayTransactionId?: string | null;
+  } | null;
+  escrow?: {
+    id: string;
+    status: string;
+    amount: string | number;
+    heldAt?: string | null;
+    releasedAt?: string | null;
+  } | null;
+  delivery?: {
+    id: string;
+    status: string;
+    distanceKm?: string | number | null;
+    deliveryFee?: string | number | null;
+    deliveryCommission?: string | number | null;
+    riderPayout?: string | number | null;
+    assignedAt?: string | null;
+    pickedUpAt?: string | null;
+    deliveredAt?: string | null;
+  } | null;
+  dispute?: {
+    id: string;
+    ticketNumber: string;
+    status: string;
+    issueType: string;
+    resolution?: string | null;
+  } | null;
+  statusHistory?: Array<{
+    id: string;
+    status: string;
+    note?: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminOrdersListResponse {
+  orders: AdminOrderRecord[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  statusSummary: Record<string, number>;
+}
+
+export interface AdminOrderDetailResponse extends AdminOrderRecord {
+  financialBreakdown: AdminOrderFinancialBreakdown;
 }

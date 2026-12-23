@@ -4,7 +4,7 @@ import React, { useState, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, Upload, FileText, X, Bike, Car, Truck, Bus, AlertCircle } from 'lucide-react';
+import { Loader2, Upload, FileText, Bike, Car, Truck, AlertCircle } from 'lucide-react';
 import { RiderProfilePayload, VehicleType } from '../types';
 
 const VEHICLE_OPTIONS: { value: VehicleType; label: string; icon: typeof Bike }[] = [

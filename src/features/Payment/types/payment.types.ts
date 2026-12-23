@@ -198,3 +198,40 @@ export interface ReconciliationResponse {
   };
   metrics: ReconciliationMetrics;
 }
+
+export interface PlatformRevenueMetrics {
+  ordersCount: number;
+  grossOrderVolume: number;
+  foodSubtotalVolume: number;
+  vendorCommissionsEarned: number;
+  serviceFeesEarned: number;
+  deliveryCommissionsEarned: number;
+  taxesCollected: number;
+  totalPlatformRevenue: number;
+  totalRefundsIssued: number;
+  netPlatformEarnings: number;
+}
+
+export interface AdminPlatformRevenueResponse {
+  currency: string;
+  filter: {
+    startDate: string | null;
+    endDate: string | null;
+  };
+  summary: PlatformRevenueMetrics;
+  periods: {
+    today: PlatformRevenueMetrics;
+    thisWeek: PlatformRevenueMetrics;
+    thisMonth: PlatformRevenueMetrics;
+    allTime: PlatformRevenueMetrics;
+  };
+  balances: {
+    activeEscrowHeld: number;
+    frozenEscrowDisputed: number;
+    pendingVendorPayouts: number;
+    pendingVendorPayoutsCount: number;
+    pendingRiderPayouts: number;
+    pendingRiderPayoutsCount: number;
+    totalPayoutsDisbursed: number;
+  };
+}

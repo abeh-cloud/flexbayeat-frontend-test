@@ -1,6 +1,6 @@
 // src/app/search/page.tsx
 'use client';
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Search as SearchIcon, X } from 'lucide-react';
 import { SearchResults } from '@/features/Search/components/SearchResults';
@@ -14,20 +14,22 @@ function SearchPageContent() {
   const typeParam = searchParams.get('type') as SearchFilterType | null;
 
   const [query, setQuery] = useState(q);
+  const [prevQ, setPrevQ] = useState(q);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<SearchFilterType>(typeParam || 'all');
+  const [prevTypeParam, setPrevTypeParam] = useState(typeParam);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sync query from URL on mount / nav
-  useEffect(() => {
+  if (prevQ !== q) {
+    setPrevQ(q);
     setQuery(q);
     setPage(1);
-  }, [q]);
+  }
 
-  // Sync filter from URL
-  useEffect(() => {
+  if (prevTypeParam !== typeParam) {
+    setPrevTypeParam(typeParam);
     if (typeParam) setFilter(typeParam);
-  }, [typeParam]);
+  }
 
   const { data, isLoading } = useSearchQuery({
     query,

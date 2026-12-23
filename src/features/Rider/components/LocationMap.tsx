@@ -1,18 +1,14 @@
 // src/features/Rider/components/LocationMap.tsx
 'use client';
 import { useEffect, useRef } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { importLibrary, setOptions } from '@googlemaps/js-api-loader';
+
+const GOOGLE_MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
+if (typeof window !== 'undefined' && GOOGLE_MAPS_KEY) {
+  setOptions({ key: GOOGLE_MAPS_KEY, v: 'weekly' });
+}
 
 const DEFAULT_ZOOM = 15;
-
-// Fix default marker icon path issue with bundlers
-delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-});
 
 interface LocationMapProps {
   latitude: number;
@@ -21,71 +17,86 @@ interface LocationMapProps {
 }
 
 export default function LocationMap({ latitude, longitude, accuracy }: LocationMapProps) {
-  const mapRef = useRef<L.Map | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const markerRef = useRef<L.Marker | null>(null);
-  const accuracyCircleRef = useRef<L.Circle | null>(null);
+  const markerRef = useRef<google.maps.Marker | null>(null);
+  const accuracyCircleRef = useRef<google.maps.Circle | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    if (!containerRef.current || !GOOGLE_MAPS_KEY) return;
+    let cancelled = false;
 
-    const map = L.map(containerRef.current, {
-      center: [latitude, longitude],
-      zoom: DEFAULT_ZOOM,
-      zoomControl: false,
-      attributionControl: false,
-    });
+    importLibrary('maps')
+      .then((mapsLib) => {
+        if (cancelled || !containerRef.current) return;
+        const { Map, Circle } = mapsLib as google.maps.MapsLibrary;
+        const pos = { lat: latitude, lng: longitude };
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-    }).addTo(map);
+        if (!mapRef.current) {
+          mapRef.current = new Map(containerRef.current, {
+            center: pos,
+            zoom: DEFAULT_ZOOM,
+            disableDefaultUI: true,
+            zoomControl: true,
+          });
+        } else {
+          mapRef.current.panTo(pos);
+        }
 
-    mapRef.current = map;
+        if (!markerRef.current) {
+          markerRef.current = new google.maps.Marker({
+            position: pos,
+            map: mapRef.current,
+          });
+        } else {
+          markerRef.current.setPosition(pos);
+        }
+
+        if (accuracy && accuracy > 0) {
+          if (!accuracyCircleRef.current) {
+            accuracyCircleRef.current = new Circle({
+              map: mapRef.current,
+              center: pos,
+              radius: accuracy,
+              strokeColor: '#f59e0b',
+              strokeOpacity: 0.8,
+              strokeWeight: 1,
+              fillColor: '#fbbf24',
+              fillOpacity: 0.15,
+            });
+          } else {
+            accuracyCircleRef.current.setCenter(pos);
+            accuracyCircleRef.current.setRadius(accuracy);
+          }
+        }
+      })
+      .catch(() => {
+        // Silently ignore map load failures if offline
+      });
 
     return () => {
-      map.remove();
+      cancelled = true;
+    };
+  }, [latitude, longitude, accuracy]);
+
+  useEffect(() => {
+    return () => {
+      if (markerRef.current) {
+        markerRef.current.setMap(null);
+        markerRef.current = null;
+      }
+      if (accuracyCircleRef.current) {
+        accuracyCircleRef.current.setMap(null);
+        accuracyCircleRef.current = null;
+      }
       mapRef.current = null;
     };
-    // Only init once
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Update marker + center when coords change
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    // Move marker
-    if (markerRef.current) {
-      markerRef.current.setLatLng([latitude, longitude]);
-    } else {
-      markerRef.current = L.marker([latitude, longitude]).addTo(map);
-    }
-
-    // Accuracy circle
-    if (accuracy && accuracy > 0) {
-      if (accuracyCircleRef.current) {
-        accuracyCircleRef.current.setLatLng([latitude, longitude]);
-        accuracyCircleRef.current.setRadius(accuracy);
-      } else {
-        accuracyCircleRef.current = L.circle([latitude, longitude], {
-          radius: accuracy,
-          color: '#f59e0b',
-          fillColor: '#fbbf24',
-          fillOpacity: 0.15,
-          weight: 1,
-        }).addTo(map);
-      }
-    }
-
-    // Pan to new position
-    map.setView([latitude, longitude], map.getZoom());
-  }, [latitude, longitude, accuracy]);
 
   return (
     <div
       ref={containerRef}
-      className="h-56 rounded-[3px] border border-zinc-200 overflow-hidden"
+      className="h-56 rounded-[3px] border border-zinc-200 overflow-hidden bg-zinc-100"
       style={{ zIndex: 0 }}
     />
   );

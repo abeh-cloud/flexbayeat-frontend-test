@@ -74,12 +74,12 @@ export const authFetchEngine = {
   },
 
   /**
-   * POST /auth/logout - Invalidates active browser verification tokens
+   * POST /auth/logout - Revokes active refresh tokens using Bearer accessToken (no refreshToken body needed)
    */
-  logoutUser: async (refreshToken?: string | null): Promise<{ success: boolean }> => {
+  logoutUser: async (): Promise<{ success: boolean }> => {
     const response = await api.post<{ success: boolean }>(
       API_ROUTES.auth.logout,
-      refreshToken ? { refreshToken } : {},
+      {},
     );
     return response.data;
   },

@@ -1,10 +1,14 @@
 // src/features/Rider/components/DemandHeatmap.tsx
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Rectangle, useMap } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import { importLibrary, setOptions } from '@googlemaps/js-api-loader';
 import { Loader2, MapPin, Thermometer } from 'lucide-react';
 import type { HeatmapCell } from '../types';
+
+const GOOGLE_MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
+if (typeof window !== 'undefined' && GOOGLE_MAPS_KEY) {
+  setOptions({ key: GOOGLE_MAPS_KEY, v: 'weekly' });
+}
 
 // ── Color scale ───────────────────────────────────────────────────────────────
 const DEMAND_COLORS: Record<number, string> = {
@@ -30,7 +34,6 @@ const DEMAND_LABELS: Record<number, string> = {
 
 const LEGEND_LEVELS = [1, 2, 3, 4];
 
-// ── Component ─────────────────────────────────────────────────────────────────
 interface DemandHeatmapProps {
   centerLat: number | null;
   centerLng: number | null;
@@ -40,21 +43,6 @@ interface DemandHeatmapProps {
   isError: boolean;
   isEmpty: boolean;
   radiusKm: number;
-}
-
-/** Zooms and re-centers the map when coordinates change. */
-function MapController({ lat, lng }: { lat: number; lng: number }) {
-  const map = useMap();
-  const prev = useRef({ lat, lng });
-
-  useEffect(() => {
-    if (prev.current.lat !== lat || prev.current.lng !== lng) {
-      map.setView([lat, lng], map.getZoom(), { animate: true });
-      prev.current = { lat, lng };
-    }
-  }, [lat, lng, map]);
-
-  return null;
 }
 
 export function DemandHeatmap({
@@ -68,9 +56,93 @@ export function DemandHeatmap({
   radiusKm,
 }: DemandHeatmapProps) {
   const hasPosition = centerLat != null && centerLng != null;
-  const [mapReady, setMapReady] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const rectanglesRef = useRef<google.maps.Rectangle[]>([]);
+  const [mapLoadError, setMapLoadError] = useState<string | null>(() =>
+    !GOOGLE_MAPS_KEY ? 'Google Maps API key is not configured.' : null,
+  );
 
-  // ── Loading state ─────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (
+      isLoading ||
+      isError ||
+      isEmpty ||
+      !hasPosition ||
+      !GOOGLE_MAPS_KEY ||
+      !containerRef.current
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    importLibrary('maps')
+      .then((mapsLib) => {
+        if (cancelled || !containerRef.current) return;
+        const { Map, Rectangle } = mapsLib as google.maps.MapsLibrary;
+
+        if (!mapRef.current) {
+          mapRef.current = new Map(containerRef.current, {
+            center: { lat: centerLat!, lng: centerLng! },
+            zoom: 13,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: false,
+          });
+        } else {
+          mapRef.current.setCenter({ lat: centerLat!, lng: centerLng! });
+        }
+
+        rectanglesRef.current.forEach((rect) => rect.setMap(null));
+        const halfRes = gridResolution / 2;
+
+        rectanglesRef.current = cells.map(
+          (cell) =>
+            new Rectangle({
+              map: mapRef.current,
+              bounds: {
+                north: cell.lat + halfRes,
+                south: cell.lat - halfRes,
+                east: cell.lng + halfRes,
+                west: cell.lng - halfRes,
+              },
+              strokeColor: DEMAND_BORDER_COLORS[cell.demandLevel] ?? '#a1a1aa',
+              strokeOpacity: 0.85,
+              strokeWeight: 1,
+              fillColor: DEMAND_COLORS[cell.demandLevel] ?? '#a1a1aa',
+              fillOpacity: 0.45,
+            }),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMapLoadError('Could not load Google Maps.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    centerLat,
+    centerLng,
+    cells,
+    gridResolution,
+    hasPosition,
+    isEmpty,
+    isError,
+    isLoading,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      rectanglesRef.current.forEach((rect) => rect.setMap(null));
+      rectanglesRef.current = [];
+      mapRef.current = null;
+    };
+  }, []);
+
   if (isLoading) {
     return (
       <div className="bg-white border border-zinc-200/70 rounded-[3px]">
@@ -84,21 +156,21 @@ export function DemandHeatmap({
     );
   }
 
-  // ── Error state ──────────────────────────────────────────────────────────
-  if (isError) {
+  if (isError || mapLoadError) {
     return (
       <div className="bg-white border border-zinc-200/70 rounded-[3px]">
         <div className="flex items-center justify-center h-[320px]">
           <div className="text-center max-w-xs">
             <MapPin size={20} className="text-zinc-300 mx-auto mb-2" />
-            <p className="text-xs font-medium text-zinc-500">Could not load demand data</p>
+            <p className="text-xs font-medium text-zinc-500">
+              {mapLoadError || 'Could not load demand data'}
+            </p>
           </div>
         </div>
       </div>
     );
   }
 
-  // ── No GPS position ──────────────────────────────────────────────────────
   if (!hasPosition) {
     return (
       <div className="bg-white border border-zinc-200/70 rounded-[3px]">
@@ -106,14 +178,15 @@ export function DemandHeatmap({
           <div className="text-center max-w-xs">
             <MapPin size={20} className="text-zinc-300 mx-auto mb-2" />
             <p className="text-xs font-medium text-zinc-500">GPS position required</p>
-            <p className="text-[11px] text-zinc-400 mt-1">Enable location to see nearby demand</p>
+            <p className="text-[11px] text-zinc-400 mt-1">
+              Enable location to see nearby demand
+            </p>
           </div>
         </div>
       </div>
     );
   }
 
-  // ── Empty / no cells ─────────────────────────────────────────────────────
   if (isEmpty) {
     return (
       <div className="bg-white border border-zinc-200/70 rounded-[3px]">
@@ -130,10 +203,8 @@ export function DemandHeatmap({
     );
   }
 
-  // ── Map ──────────────────────────────────────────────────────────────────
   return (
     <div className="bg-white border border-zinc-200/70 rounded-[3px] overflow-hidden">
-      {/* Header */}
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-zinc-100">
         <div className="flex items-center gap-2">
           <Thermometer size={14} className="text-amber-500" />
@@ -144,47 +215,8 @@ export function DemandHeatmap({
         </span>
       </div>
 
-      {/* Map */}
-      <div className="h-[320px] w-full relative">
-        <MapContainer
-          center={[centerLat!, centerLng!]}
-          zoom={13}
-          scrollWheelZoom={false}
-          zoomControl={true}
-          className="h-full w-full z-0"
-          whenReady={() => setMapReady(true)}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+      <div ref={containerRef} className="h-[320px] w-full relative bg-zinc-100" />
 
-          <MapController lat={centerLat!} lng={centerLng!} />
-
-          {mapReady &&
-            cells.map((cell, i) => {
-              const halfRes = gridResolution / 2;
-              const bounds: [[number, number], [number, number]] = [
-                [cell.lat - halfRes, cell.lng - halfRes],
-                [cell.lat + halfRes, cell.lng + halfRes],
-              ];
-              return (
-                <Rectangle
-                  key={`${cell.lat}-${cell.lng}-${i}`}
-                  bounds={bounds}
-                  pathOptions={{
-                    color: DEMAND_BORDER_COLORS[cell.demandLevel] ?? '#a1a1aa',
-                    fillColor: DEMAND_COLORS[cell.demandLevel] ?? '#a1a1aa',
-                    fillOpacity: 0.45,
-                    weight: 1,
-                  }}
-                />
-              );
-            })}
-        </MapContainer>
-      </div>
-
-      {/* Legend */}
       <div className="flex items-center justify-between px-4 py-2 border-t border-zinc-100 bg-zinc-50">
         <div className="flex items-center gap-2">
           {LEGEND_LEVELS.map((level) => (
@@ -199,9 +231,7 @@ export function DemandHeatmap({
             </div>
           ))}
         </div>
-        <span className="text-[9px] text-zinc-400">
-          &copy; OpenStreetMap
-        </span>
+        <span className="text-[9px] text-zinc-400">Google Maps</span>
       </div>
     </div>
   );

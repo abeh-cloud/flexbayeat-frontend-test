@@ -1,8 +1,6 @@
 'use client';
 
 import { NotificationPage } from '@/features/Notification/components/NotificationPage'
-import { api } from '@/lib/api'
-import { useEffect } from 'react'
 
 const Notifications = () => {
 

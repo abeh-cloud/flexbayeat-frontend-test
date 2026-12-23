@@ -1,6 +1,6 @@
 // src/features/Vendor/components/CategoryModal.tsx
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Loader2, Tag, Check, AlertCircle } from 'lucide-react';
 import { CreateCategoryPayload } from '../types/menu.types';
 
@@ -26,16 +26,16 @@ export function CategoryModal({
   isOpen,
   onClose,
   onSubmit,
-  isLoading,
   existingCategoryNames = [],
   serverError,
 }: CategoryModalProps) {
   const [creatingName, setCreatingName] = useState<string | null>(null);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
 
-  // Reset per-card state whenever the modal opens fresh
-  useEffect(() => {
+  if (prevOpen !== isOpen) {
+    setPrevOpen(isOpen);
     if (isOpen) setCreatingName(null);
-  }, [isOpen]);
+  }
 
   if (!isOpen) return null;
 

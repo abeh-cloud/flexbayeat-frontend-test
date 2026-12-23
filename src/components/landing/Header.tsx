@@ -26,7 +26,6 @@ import { useProfileQuery } from "@/features/Auth/hooks/useProfileQuery";
 import { useCartQuery } from "@/features/Buyer/hooks/useCartQuery";
 import { useAutocompleteQuery } from "@/features/Search/hooks/useAutocompleteQuery";
 import { useAuthMutation } from "@/features/Auth/hooks/useAuthMutation";
-import { LogoutConfirmModal } from "@/features/Auth/components/account/LogoutConfirmModal";
 import type { AutocompleteItem, SearchFilterType } from "@/features/Search/types";
 
 const FILTER_OPTIONS: { key: SearchFilterType; label: string }[] = [
@@ -82,10 +81,6 @@ const Header: React.FC = () => {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [searchFocused, filterOpen]);
-
-  useEffect(() => {
-    setSelectedIndex(-1);
-  }, [suggestions.length]);
 
   const navigateSearch = useCallback(
     (q: string) => {
@@ -145,11 +140,10 @@ const Header: React.FC = () => {
 
   const { user, isLoadingProfile: isLoading } = useProfileQuery();
   const { totalQuantity, cartItems, isCartEmpty } = useCartQuery();
-  const { logout, isLoggingOut, logoutAllDevices, isLoggingOutAll } = useAuthMutation();
+  const { logout, isLoggingOut } = useAuthMutation();
 
   const [cartDropdownOpen, setCartDropdownOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const cartDropdownRef = useRef<HTMLDivElement>(null);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -300,7 +294,10 @@ const Header: React.FC = () => {
                 ref={inputRef}
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSelectedIndex(-1);
+                }}
                 onFocus={() => setSearchFocused(true)}
                 onKeyDown={handleKeyDown}
                 placeholder="Search for restaurants, cuisines, or dishes..."
@@ -470,6 +467,7 @@ const Header: React.FC = () => {
                           {cartItems.slice(0, 4).map((item) => (
                             <div key={item.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-amber-50/30 transition-colors">
                               {item.menuItem?.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
                                 <img
                                   src={item.menuItem.imageUrl}
                                   alt={item.menuItem.name}
@@ -601,17 +599,18 @@ const Header: React.FC = () => {
                           </Link>
                         </div>
 
-                        {/* Logout */}
+                        {/* One-tap Logout */}
                         <div className="border-t border-zinc-100 py-1">
                           <button
                             onClick={() => {
                               setProfileDropdownOpen(false);
-                              setShowLogoutModal(true);
+                              logout();
                             }}
-                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-500 hover:bg-red-50 transition-colors"
+                            disabled={isLoggingOut}
+                            className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-500 hover:bg-red-50 transition-colors disabled:opacity-50"
                           >
                             <LogOut size={14} />
-                            Sign out
+                            {isLoggingOut ? 'Signing out…' : 'Sign out'}
                           </button>
                         </div>
                       </>
@@ -665,22 +664,6 @@ const Header: React.FC = () => {
       <MobileSidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-      />
-
-      {/* Logout Confirmation Modal */}
-      <LogoutConfirmModal
-        open={showLogoutModal}
-        onCancel={() => setShowLogoutModal(false)}
-        onConfirm={() => {
-          setShowLogoutModal(false);
-          logout();
-        }}
-        onConfirmAll={() => {
-          setShowLogoutModal(false);
-          logoutAllDevices();
-        }}
-        isLoading={isLoggingOut}
-        isLoadingAll={isLoggingOutAll}
       />
     </>
   );

@@ -1,7 +1,7 @@
 // src/features/Rider/components/LogoutConfirmModal.tsx
 'use client';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, LogOut, AlertTriangle } from 'lucide-react';
+import { X, LogOut } from 'lucide-react';
 
 interface Props {
   open: boolean;

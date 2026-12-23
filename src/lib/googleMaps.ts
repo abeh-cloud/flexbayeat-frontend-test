@@ -27,6 +27,24 @@ export interface GooglePlaceDetails {
   longitude: number;
 }
 
+interface GooglePlacesNewStatic {
+  fetchAutocompletePredictions(request: {
+    input: string;
+    includedRegionCodes?: string[];
+    includedPrimaryTypes?: string[];
+  }): Promise<{
+    predictions: Array<{ placeId: string; text: { toString(): string } }>;
+  }>;
+  fetchFields(request: {
+    placeId: string;
+    fields: string[];
+  }): Promise<{
+    addressComponents?: Array<{ types: string[]; longText?: string }>;
+    location?: { lat?: number; lng?: number };
+    formattedAddress?: string;
+  }>;
+}
+
 // ── Autocomplete (Places API New — Place.fetchAutocompletePredictions) ───────
 
 export async function fetchPlaceSuggestions(
@@ -36,14 +54,15 @@ export async function fetchPlaceSuggestions(
 
   try {
     await importLibrary('places');
-    const { predictions } = await (google.maps.places.Place as any).fetchAutocompletePredictions({
+    const PlaceApi = google.maps.places.Place as unknown as GooglePlacesNewStatic;
+    const { predictions } = await PlaceApi.fetchAutocompletePredictions({
       input,
       includedRegionCodes: ['cm'],
       // Restrict to addresses to avoid mixed business/address results
       includedPrimaryTypes: ['street_address', 'premise', 'subpremise', 'locality'],
     });
 
-    return predictions.map((p: { placeId: string; text: { toString(): string } }) => ({
+    return predictions.map((p) => ({
       placeId: p.placeId,
       formatted: p.text.toString(),
     }));
@@ -59,7 +78,8 @@ export async function fetchPlaceDetails(placeId: string): Promise<GooglePlaceDet
 
   try {
     await importLibrary('places');
-    const place = await (google.maps.places.Place as any).fetchFields({
+    const PlaceApi = google.maps.places.Place as unknown as GooglePlacesNewStatic;
+    const place = await PlaceApi.fetchFields({
       placeId,
       fields: ['addressComponents', 'location', 'formattedAddress'],
     });

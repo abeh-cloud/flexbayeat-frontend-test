@@ -21,8 +21,12 @@ export default function RiderCompleteRegistrationPage() {
       setTimeout(() => {
         router.replace('/rider/dashboard');
       }, 5000);
-    } catch (err: any) {
-      setServerError(err?.message || 'Failed to submit registration. Please check your details and try again.');
+    } catch (err: unknown) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to submit registration. Please check your details and try again.',
+      );
     }
   };
 

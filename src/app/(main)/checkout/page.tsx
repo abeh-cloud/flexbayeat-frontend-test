@@ -1,6 +1,5 @@
 // src/app/(main)/checkout/page.tsx
 'use client';
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -21,7 +20,6 @@ import { toast } from 'sonner';
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { cart, isCartEmpty, isLoadingCart } = useCartQuery();
   const { vendors } = useVendorsQuery();
   const { addresses, hasAddresses, isLoadingAddresses } = useAddressesQuery();

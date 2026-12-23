@@ -2,9 +2,18 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import { paymentFetchEngine } from '../services/paymentFetchEngine';
-import { EscrowListResponse, PayoutListResponse, ReconciliationResponse } from '../types/payment.types';
+import {
+  EscrowListResponse,
+  PayoutListResponse,
+  ReconciliationResponse,
+  AdminPlatformRevenueResponse,
+} from '../types/payment.types';
 
-export function useAdminEscrowQuery(params?: { page?: number; limit?: number; status?: string }) {
+export function useAdminEscrowQuery(params?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+}) {
   return useQuery<EscrowListResponse>({
     queryKey: ['adminEscrow', params],
     queryFn: () => paymentFetchEngine.getAdminEscrow(params),
@@ -12,7 +21,12 @@ export function useAdminEscrowQuery(params?: { page?: number; limit?: number; st
   });
 }
 
-export function useAdminPayoutsQuery(params?: { type?: 'vendor' | 'rider'; status?: string; page?: number; limit?: number }) {
+export function useAdminPayoutsQuery(params?: {
+  type?: 'vendor' | 'rider';
+  status?: string;
+  page?: number;
+  limit?: number;
+}) {
   return useQuery<PayoutListResponse>({
     queryKey: ['adminPayouts', params],
     queryFn: () => paymentFetchEngine.getAdminPayouts(params),
@@ -20,10 +34,24 @@ export function useAdminPayoutsQuery(params?: { type?: 'vendor' | 'rider'; statu
   });
 }
 
-export function useAdminReconciliationQuery(params?: { startDate?: string; endDate?: string }) {
+export function useAdminReconciliationQuery(params?: {
+  startDate?: string;
+  endDate?: string;
+}) {
   return useQuery<ReconciliationResponse>({
     queryKey: ['adminReconciliation', params],
     queryFn: () => paymentFetchEngine.getReconciliationReport(params),
     staleTime: 1000 * 60,
+  });
+}
+
+export function useAdminPlatformRevenueQuery(params?: {
+  startDate?: string;
+  endDate?: string;
+}) {
+  return useQuery<AdminPlatformRevenueResponse>({
+    queryKey: ['adminPlatformRevenue', params],
+    queryFn: () => paymentFetchEngine.getAdminPlatformRevenue(params),
+    staleTime: 1000 * 30,
   });
 }

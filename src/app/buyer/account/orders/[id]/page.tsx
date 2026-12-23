@@ -450,6 +450,7 @@ export default function OrderDetailPage() {
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {order.vendorProfile?.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={order.vendorProfile.logoUrl}
                 alt={order.vendorProfile.businessName}
@@ -566,6 +567,7 @@ export default function OrderDetailPage() {
                       {riderName(rider)}
                     </p>
                     {rider.backgroundCheckDone && (
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src="/images/verified.png"
                         alt="Verified"
