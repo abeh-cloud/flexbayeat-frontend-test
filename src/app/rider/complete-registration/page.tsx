@@ -42,7 +42,7 @@ export default function RiderCompleteRegistrationPage() {
               Thank you for completing your rider registration. Your application
               will be reviewed and confirmed within{' '}
               <span className="font-bold text-zinc-700">7 business days</span>.
-              We'll notify you once it's approved.
+              We&apos;ll notify you once it&apos;s approved.
             </p>
           </div>
           <p className="text-xs text-zinc-400 uppercase tracking-widest font-semibold">

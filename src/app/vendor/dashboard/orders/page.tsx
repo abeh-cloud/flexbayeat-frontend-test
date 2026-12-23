@@ -10,33 +10,38 @@ import {
   Loader2,
   RefreshCw,
   AlertCircle,
-  Phone,
   User,
-  Receipt,
 } from "lucide-react";
 import {
   useActiveOrdersQuery,
   useOrderHistoryQuery,
 } from "@/features/vendor/hooks/useOrdersQuery";
 import { useOrdersMutation } from "@/features/vendor/hooks/useOrdersMutation";
+import { useVendorSocket } from "@/features/vendor/hooks/useVendorSocket";
 import { Order, OrderStatus } from "@/features/vendor/types/orders.types";
 import { format } from 'date-fns';
+
+// ── Locale helper ────────────────────────────────────────────────────────────
+const fmtPrice = (v: string | number): string =>
+  Number(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+const fmtTime = (iso: string): string => format(new Date(iso), 'MMM d, h:mm a');
 
 const STATUS_CONFIG: Record<
   OrderStatus,
   { label: string; color: string; bg: string; icon: React.ElementType }
 > = {
-  PENDING: { label: "New", color: "text-amber-700", bg: "bg-amber-100", icon: Clock },
-  ACCEPTED: { label: "Accepted", color: "text-blue-700", bg: "bg-blue-100", icon: CheckCircle2 },
-  REJECTED: { label: "Rejected", color: "text-red-600", bg: "bg-red-100", icon: XCircle },
-  PREPARING: { label: "Preparing", color: "text-purple-700", bg: "bg-purple-100", icon: ChefHat },
-  READY_FOR_PICKUP: { label: "Ready", color: "text-cyan-700", bg: "bg-cyan-100", icon: PackageCheck },
-  RIDER_ASSIGNED: { label: "Rider Assigned", color: "text-teal-700", bg: "bg-teal-100", icon: User },
-  PICKED_UP: { label: "Picked Up", color: "text-teal-700", bg: "bg-teal-100", icon: ShoppingBag },
-  OUT_FOR_DELIVERY: { label: "En Route", color: "text-teal-700", bg: "bg-teal-100", icon: ShoppingBag },
-  DELIVERED: { label: "Delivered", color: "text-emerald-700", bg: "bg-emerald-100", icon: CheckCircle2 },
-  CANCELLED: { label: "Cancelled", color: "text-stone-500", bg: "bg-stone-100", icon: XCircle },
-  DISPUTED: { label: "Disputed", color: "text-red-600", bg: "bg-red-100", icon: AlertCircle },
+  PENDING: { label: "New", color: "text-amber-700", bg: "bg-amber-50", icon: Clock },
+  ACCEPTED: { label: "Accepted", color: "text-blue-700", bg: "bg-blue-50", icon: CheckCircle2 },
+  REJECTED: { label: "Rejected", color: "text-red-600", bg: "bg-red-50", icon: XCircle },
+  PREPARING: { label: "Preparing", color: "text-purple-700", bg: "bg-purple-50", icon: ChefHat },
+  READY_FOR_PICKUP: { label: "Ready", color: "text-cyan-700", bg: "bg-cyan-50", icon: PackageCheck },
+  RIDER_ASSIGNED: { label: "Rider Assigned", color: "text-teal-700", bg: "bg-teal-50", icon: User },
+  PICKED_UP: { label: "Picked Up", color: "text-teal-700", bg: "bg-teal-50", icon: ShoppingBag },
+  OUT_FOR_DELIVERY: { label: "En Route", color: "text-teal-700", bg: "bg-teal-50", icon: ShoppingBag },
+  DELIVERED: { label: "Delivered", color: "text-emerald-700", bg: "bg-emerald-50", icon: CheckCircle2 },
+  CANCELLED: { label: "Cancelled", color: "text-stone-500", bg: "bg-stone-50", icon: XCircle },
+  DISPUTED: { label: "Disputed", color: "text-red-600", bg: "bg-red-50", icon: AlertCircle },
 };
 
 function StatusBadge({ status }: { status: OrderStatus }) {
@@ -58,8 +63,12 @@ const OrderCard = ({ order, onAccept, onReject, onUpdateStatus, isAccepting, isR
 }) => {
   const [showAccept, setShowAccept] = useState(false);
   const [showReject, setShowReject] = useState(false);
-  const { customer } = order;
   const isLoading = isAccepting || isRejecting || isUpdatingStatus;
+  const customerName = order.buyerProfile?.user
+    ? [order.buyerProfile.user.firstName, order.buyerProfile.user.lastName]
+        .filter(Boolean)
+        .join(' ')
+    : null;
 
   const handleAccept = (prepMin?: number) => {
     onAccept(order.id, prepMin);
@@ -108,36 +117,64 @@ const OrderCard = ({ order, onAccept, onReject, onUpdateStatus, isAccepting, isR
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-stone-200/80 flex flex-col">
-      <div className="p-5 border-b border-stone-100">
-        <div className="flex justify-between items-start">
-          <div>
-            <h3 className="font-bold text-lg text-stone-800">Order #{order.orderNumber?.slice(-6)}</h3>
-            <p className="text-xs text-stone-400">{format(new Date(order.createdAt), 'MMM d, yyyy h:mm a')}</p>
-          </div>
-          <StatusBadge status={order.status} />
+      {/* Header: order number + time + status */}
+      <div className="flex items-center justify-between px-5 pt-5 pb-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <p className="text-sm font-black text-stone-800 whitespace-nowrap">
+            #{order.orderNumber.slice(-6)}
+          </p>
+          <span className="text-[11px] text-stone-400 whitespace-nowrap">
+            {fmtTime(order.createdAt)}
+          </span>
         </div>
-        <div className="mt-4 flex items-center gap-3">
-          <User size={16} className="text-stone-400"/>
-          <p className="text-sm font-semibold text-stone-600">{customer?.name ?? 'Customer'}</p>
-        </div>
+        <StatusBadge status={order.status} />
       </div>
-      <div className="p-5 space-y-2 flex-grow">
-        {(order.orderItems || order.items)?.map(item => (
-          <div key={item.id} className="flex justify-between items-center text-sm">
-            <span className="font-semibold text-stone-600">{item.quantity}x</span>
-            <span className="text-stone-600">{item.name}</span>
-            <span className="font-semibold text-stone-800">{Number(item.price).toLocaleString()} XAF</span>
+
+      {/* Order items list — compact */}
+      <div className="px-5 pb-4 space-y-1.5">
+        {order.orderItems.map((item) => (
+          <div key={item.id} className="flex items-center justify-between text-sm">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-bold text-stone-500 tabular-nums shrink-0">
+                {item.quantity}x
+              </span>
+              <span className="text-stone-700 truncate">
+                {item.menuItemName}
+              </span>
+            </div>
+            <span className="text-sm font-semibold text-stone-800 tabular-nums shrink-0 ml-3">
+              {fmtPrice(item.unitPrice)} XAF
+            </span>
           </div>
         ))}
+        {order.specialInstructions && (
+          <div className="mt-2 pt-2 border-t border-stone-100">
+            <p className="text-xs text-stone-500 italic leading-relaxed">
+              &ldquo;{order.specialInstructions}&rdquo;
+            </p>
+          </div>
+        )}
       </div>
-      <div className="p-5 border-t border-stone-100">
-        <div className="flex justify-between items-center font-bold text-lg">
-          <span className="text-stone-600">Total</span>
-          <span className="text-stone-800">{Number(order.total || order.totalAmount).toLocaleString()} XAF</span>
+
+      {/* Footer: total + actions */}
+      <div className="border-t border-stone-100 px-5 py-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs text-stone-400">
+            {customerName && (
+              <>
+                <User size={12} />
+                <span>{customerName}</span>
+              </>
+            )}
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-[11px] text-stone-400 font-medium uppercase tracking-wider">Total</span>
+            <span className="text-base font-black text-stone-800 tabular-nums">{fmtPrice(order.total)} XAF</span>
+          </div>
         </div>
-      </div>
-      <div className="p-4 bg-stone-50/50 rounded-b-xl">
-        {renderActionButtons()}
+        <div>
+          {renderActionButtons()}
+        </div>
       </div>
     </div>
   );
@@ -145,16 +182,24 @@ const OrderCard = ({ order, onAccept, onReject, onUpdateStatus, isAccepting, isR
 
 const AcceptForm = ({ onAccept, onCancel, isLoading }: { onAccept: (p?:number)=>void, onCancel:()=>void, isLoading:boolean }) => {
   const [prepMin, setPrepMin] = useState('');
+  const handleSubmit = () => onAccept(Number(prepMin) || undefined);
   return (
-    <div className="space-y-3">
-      <input type="number" value={prepMin} onChange={e => setPrepMin(e.target.value)} placeholder="Est. preparation time (minutes)" className="w-full border border-stone-300 rounded-lg px-6 py-2 bg-white " />
+    <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="space-y-3">
+      <input
+        type="number"
+        min="1"
+        value={prepMin}
+        onChange={e => setPrepMin(e.target.value)}
+        placeholder="Est. preparation time (minutes)"
+        className="w-full border border-stone-300 rounded-lg px-6 py-2 bg-white"
+      />
       <div className="flex gap-3">
-        <button onClick={() => onAccept(Number(prepMin) || undefined)} disabled={isLoading} className="flex-1 bg-green-500 text-white font-bold py-2 rounded-lg hover:bg-green-600 flex items-center justify-center gap-2 disabled:bg-stone-300">
+        <button type="submit" disabled={isLoading || !prepMin.trim()} onClick={handleSubmit} className="flex-1 bg-green-500 text-white font-bold py-2 rounded-lg hover:bg-green-600 flex items-center justify-center gap-2 disabled:bg-stone-300">
           {isLoading ? <Loader2 className="animate-spin" /> : <CheckCircle2 size={16}/>} Confirm
         </button>
-        <button onClick={onCancel} className="flex-1 bg-stone-200 text-stone-700 font-bold py-2 rounded-lg hover:bg-stone-300">Cancel</button>
+        <button type="button" onClick={onCancel} className="flex-1 bg-stone-200 text-stone-700 font-bold py-2 rounded-lg hover:bg-stone-300">Cancel</button>
       </div>
-    </div>
+    </form>
   );
 };
 const RejectForm = ({ onReject, onCancel, isLoading }: { onReject: (r:string)=>void, onCancel:()=>void, isLoading:boolean }) => {
@@ -173,15 +218,22 @@ const RejectForm = ({ onReject, onCancel, isLoading }: { onReject: (r:string)=>v
 };
 
 
-const HistoryRow = ({ order }: { order: Order }) => (
+const HistoryRow = ({ order }: { order: Order }) => {
+  const customerName = order.buyerProfile?.user
+    ? [order.buyerProfile.user.firstName, order.buyerProfile.user.lastName]
+        .filter(Boolean)
+        .join(' ')
+    : '—';
+  return (
     <div className="grid grid-cols-5 items-center gap-4 py-3 px-5 bg-white rounded-lg border border-stone-200/80 hover:shadow-sm hover:border-stone-300 transition-all">
-      <p className="font-semibold text-stone-700">#{order.orderNumber?.slice(-6)}</p>
-      <p className="text-stone-500">{format(new Date(order.createdAt), 'MMM d, yyyy')}</p>
-      <p className="text-stone-600 font-semibold">{order.customer?.name ?? 'Customer'}</p>
+      <p className="font-semibold text-stone-700">#{order.orderNumber.slice(-6)}</p>
+      <p className="text-stone-500">{fmtTime(order.createdAt)}</p>
+      <p className="text-stone-600 font-semibold truncate">{customerName}</p>
       <StatusBadge status={order.status} />
-      <p className="font-bold text-stone-800 text-right">{Number(order.total || order.totalAmount).toLocaleString()} XAF</p>
+      <p className="font-bold text-stone-800 text-right tabular-nums">{fmtPrice(order.total)} XAF</p>
     </div>
-);
+  );
+};
 
 const EmptyState = ({ tab }: { tab: Tab }) => (
   <div className="text-center py-20 lg:py-32 rounded-xl bg-stone-50 border-2 border-dashed border-stone-200">
@@ -196,8 +248,9 @@ const EmptyState = ({ tab }: { tab: Tab }) => (
 type Tab = "active" | "history";
 
 export default function VendorOrdersPage() {
+  useVendorSocket();
   const [activeTab, setActiveTab] = useState<Tab>("active");
-  const { activeOrders, isLoadingActiveOrders, isErrorActiveOrders, refetchActiveOrders } = useActiveOrdersQuery();
+  const { activeOrders, isLoadingActiveOrders, refetchActiveOrders } = useActiveOrdersQuery();
   const { orderHistory, isLoadingHistory } = useOrderHistoryQuery();
   const { acceptOrder, isAccepting, acceptingId, rejectOrder, isRejecting, rejectingId, updateOrderStatus, isUpdatingStatus, updatingStatusId } = useOrdersMutation();
 

@@ -79,10 +79,13 @@ export const API_ROUTES = {
     checkout: "/buyer/checkout",
     guestCheckout: "/buyer/guest-checkout",
     orders: "/buyer/orders",
+    order: (id: string) => `/buyer/order/${id}`,
     reorder: (id: string) => `/buyer/order/${id}/reorder`,
     review: (id: string) => `/buyer/order/${id}/review`,
     receipt: (id: string) => `/buyer/order/${id}/receipt`,
     generateReceipt: (id: string) => `/buyer/order/${id}/generate-receipt`,
+    confirmDelivery: (id: string) => `/buyer/order/${id}/confirm-delivery`,
+    cancelOrder: (id: string) => `/buyer/order/${id}/cancel`,
   },
 
   disputes: {
@@ -90,8 +93,8 @@ export const API_ROUTES = {
     byId: (id: string) => `/disputes/${id}`,
     evidence: (id: string) => `/disputes/${id}/evidence`,
     messages: (id: string) => `/disputes/${id}/messages`,
-    resolve: (id: string) => `/disputes/${id}/resolve`,
     status: (id: string) => `/disputes/${id}/status`,
+    resolve: (id: string) => `/disputes/${id}/resolve`,
     confirmOrder: (orderId: string) => `/disputes/orders/${orderId}/confirm`,
   },
 

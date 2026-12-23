@@ -27,20 +27,3 @@ export interface AddressPayload {
   deliveryInstructions?: string;
   isDefault: boolean;
 }
-
-// Geoapify autocomplete/reverse geocode response shape
-export interface GeoapifyFeature {
-  properties: {
-    place_id: string;
-    formatted: string;
-    name?: string;
-    street?: string;
-    housenumber?: string;
-    suburb?: string;
-    city?: string;
-    state?: string;
-    country_code?: string;
-    lat: number;
-    lon: number;
-  };
-}

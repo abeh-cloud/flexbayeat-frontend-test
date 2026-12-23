@@ -2,13 +2,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend, BarChart, Bar
+  Cell, BarChart, Bar
 } from 'recharts';
-import { DollarSign, ShoppingBag, Star, TrendingUp, Users, Calendar, Filter, Loader2 } from 'lucide-react';
+import { DollarSign, ShoppingBag, TrendingUp, Loader2 } from 'lucide-react';
 import { useOrderHistoryQuery } from '@/features/vendor/hooks/useOrdersQuery';
 import { useCategoriesQuery } from '@/features/vendor/hooks/useMenuQuery';
-import { Order } from '@/features/vendor/types/orders.types';
-import { MenuCategory, MenuItem } from '@/features/vendor/types/menu.types';
 import { format, subDays } from 'date-fns';
 import Image from 'next/image';
 
@@ -35,7 +33,20 @@ const StatCard = ({ icon: Icon, title, value, change, isLoading, color = 'bg-amb
 
 const CHART_COLORS = ['#fb923c', '#a78bfa', '#4ade80', '#f472b6', '#38bdf8'];
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface TooltipProps {
+  active?: boolean;
+  payload?: Array<{ value: number }>;
+  label?: string;
+}
+
+interface AnalyticsOrderItemShape {
+  quantity: number;
+  menuItemId?: string;
+  totalPrice?: string | number;
+  menuItem?: { menuCategoryId?: string };
+}
+
+const CustomTooltip = ({ active, payload, label }: TooltipProps) => {
   if (active && payload && payload.length) {
     return (
       <div className="bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-lg border border-stone-200/80">
@@ -65,25 +76,25 @@ export default function VendorAnalyticsPage() {
     }
     relevantOrders.forEach(order => {
       const date = format(new Date(order.createdAt), 'MMM d');
-      dailyRevenue[date] = (dailyRevenue[date] || 0) + Number(order.total || order.totalAmount || 0);
+      dailyRevenue[date] = (dailyRevenue[date] || 0) + Number(order.total || 0);
     });
 
-    const totalRevenue = relevantOrders.reduce((sum, o) => sum + Number(o.total || o.totalAmount || 0), 0);
+    const totalRevenue = relevantOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
     const totalOrders = relevantOrders.length;
     const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
     
     const salesByCat = categories.map(cat => ({
         name: cat.name,
-        revenue: relevantOrders.filter(o => (o.orderItems || o.items)?.some(oi => (oi as any).menuItem?.menuCategoryId === cat.id))
-                                .reduce((sum, o) => sum + Number(o.total || o.totalAmount || 0), 0),
+        revenue: relevantOrders.filter(o => o.orderItems?.some(oi => (oi as unknown as AnalyticsOrderItemShape).menuItem?.menuCategoryId === cat.id))
+                                .reduce((sum, o) => sum + Number(o.total || 0), 0),
     })).filter(c => c.revenue > 0).sort((a,b) => b.revenue - a.revenue);
 
     const topItems = allItems.map(item => {
-        const ordersForItem = relevantOrders.flatMap(o => (o.orderItems || o.items)?.filter(oi => (oi as any).menuItemId === item.id) ?? []);
+        const ordersForItem = relevantOrders.flatMap(o => o.orderItems?.filter(oi => (oi as unknown as AnalyticsOrderItemShape).menuItemId === item.id) ?? []);
         return {
             name: item.name,
             quantity: ordersForItem.reduce((sum, oi) => sum + oi.quantity, 0),
-            revenue: ordersForItem.reduce((sum, oi) => sum + Number((oi as any).totalPrice || 0), 0),
+            revenue: ordersForItem.reduce((sum, oi) => sum + Number((oi as unknown as AnalyticsOrderItemShape).totalPrice || 0), 0),
         };
     }).filter(i => i.quantity > 0).sort((a,b) => b.revenue - a.revenue).slice(0, 5);
 

@@ -1,0 +1,21 @@
+1. before riders pickup he should be atleast 50m.
+
+2. automatically opens maps for the restaurant location or a navigate to restaurant buttom for rider.
+
+3. Ease customer logout user experience.
+
+4. Update map to use the google map api keys through out.
+
+5. restaurant withdrawal.
+
+6. driver withdrawal
+
+7. admin unable to review or see riders and restaurant documents.
+
+8. Admin be able to oversee everything about orders.
+
+9. admin unable to see the money made from the platform.. 
+
+10. distance is calculated from where the customer is to to the restaurant not the rider..
+
+11. 

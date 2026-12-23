@@ -4,7 +4,7 @@
 import React from 'react';
 import { useOrdersQuery } from '@/features/Buyer/hooks/useOrdersQuery';
 import { useAddressesQuery } from '@/features/Addresses/hooks/useAddressesQuery';
-import { ShoppingCart, Home, Store, ChevronRight } from 'lucide-react';
+import { Home, ShoppingCart, ChevronRight, Store } from 'lucide-react';
 import { Order } from '@/features/Buyer/types/order.types';
 import { format } from 'date-fns';
 import Link from 'next/link';

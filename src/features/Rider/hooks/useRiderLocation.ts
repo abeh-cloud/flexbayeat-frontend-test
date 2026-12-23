@@ -34,7 +34,11 @@ export interface UseRiderLocationReturn {
  */
 export function useRiderLocation(): UseRiderLocationReturn {
   const { updateLocation } = useRiderMutation();
-  const [gpsStatus, setGpsStatus] = useState<GpsStatus>('idle');
+  const [gpsStatus, setGpsStatus] = useState<GpsStatus>(() =>
+    typeof navigator !== 'undefined' && !navigator.geolocation
+      ? 'unsupported'
+      : 'idle',
+  );
   const [lastPosition, setLastPosition] = useState<RiderCoords | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const watchId = useRef<number | null>(null);
@@ -108,7 +112,6 @@ export function useRiderLocation(): UseRiderLocationReturn {
     mounted.current = true;
 
     if (!navigator.geolocation) {
-      setGpsStatus('unsupported');
       return;
     }
 

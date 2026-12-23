@@ -1,6 +1,7 @@
 // JoinNetwork.tsx
 'use client';
 import React from 'react';
+import Image from 'next/image';
 import { Store, Bike, ArrowUpRight } from 'lucide-react';
 
 const JoinNetwork: React.FC = () => {
@@ -15,12 +16,13 @@ const JoinNetwork: React.FC = () => {
           
           {/* Image Container - Comes first on mobile, sits left on desktop */}
           <div className="order-1 lg:order-1 lg:col-span-6 w-full max-w-md lg:max-w-full mx-auto select-none">
-            <div className=" aspect-[4/3] flex items-center justify-center border border-neutral-200/60 rounded-[2px]  group">
-              <img 
-                src="/images/merchant.webp" 
+            <div className="relative aspect-[4/3] flex items-center justify-center border border-neutral-200/60 rounded-[2px] group overflow-hidden">
+              <Image
+                src="/images/join/merchant-showcase.png"
                 alt="Partner as a Kitchen Merchant" 
-                className="w-full h-full object-cover filter drop-shadow-[0_8px_20px_rgba(0,0,0,0.04)] transform transition-transform duration-300"
-                loading="lazy"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover filter drop-shadow-[0_8px_20px_rgba(0,0,0,0.04)] transform transition-transform duration-300"
               />
             </div>
           </div>
@@ -61,12 +63,13 @@ const JoinNetwork: React.FC = () => {
           
           {/* Image Container - Force order-1 on mobile so image stays on top, snaps to right (order-2) on desktop */}
           <div className="order-1 lg:order-2 lg:col-span-6 w-full max-w-md lg:max-w-full mx-auto select-none">
-            <div className=" aspect-[4/3] flex items-center justify-center rounded-[2px]  group">
-              <img 
+            <div className="relative aspect-[4/3] flex items-center justify-center rounded-[2px] group overflow-hidden">
+              <Image 
                 src="/images/join/rider-showcase.png" 
                 alt="Deliver and Earn as a Rider" 
-                className="w-full h-full object-contain filter drop-shadow-[0_8px_20px_rgba(0,0,0,0.04)] transform transition-transform duration-300"
-                loading="lazy"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-contain filter drop-shadow-[0_8px_20px_rgba(0,0,0,0.04)] transform transition-transform duration-300"
               />
             </div>
           </div>

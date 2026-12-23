@@ -38,16 +38,15 @@ const sheetVariants = {
 };
 
 export function MealDetailSheet({ meal, onClose }: Props) {
+  const [activeMealId, setActiveMealId] = useState<string | undefined>(meal?.id);
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
-  const [prevMealId, setPrevMealId] = useState(meal?.id);
-  const { updateCartItem, isUpdatingCart } = useCartMutation();
-
-  if (meal?.id !== prevMealId) {
-    setPrevMealId(meal?.id);
+  if (meal?.id !== activeMealId) {
+    setActiveMealId(meal?.id);
     setQuantity(1);
     setNotes("");
   }
+  const { updateCartItem, isUpdatingCart } = useCartMutation();
 
   useEffect(() => {
     if (!meal) return;

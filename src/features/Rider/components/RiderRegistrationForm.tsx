@@ -54,13 +54,10 @@ export function RiderRegistrationForm({ onSuccess, isLoading, serverError }: Rid
     handleSubmit,
     setValue,
     control,
-    watch,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
   });
-
-  const selectedVehicle = watch('vehicleType');
 
   const handleNationalIdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

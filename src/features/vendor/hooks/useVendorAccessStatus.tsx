@@ -15,7 +15,7 @@ export function useVendorAccessStatus() {
       case 'PENDING_APPROVAL':
         state = 'pending';
         break;
-      case 'APPROVED':
+      case 'ACTIVE':
         state = 'active';
         break;
       case 'REJECTED':

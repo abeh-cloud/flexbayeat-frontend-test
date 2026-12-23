@@ -1,5 +1,6 @@
 // TopCategories.tsx
 import React from 'react';
+import Image from 'next/image';
 
 interface CategoryItem {
   id: string;
@@ -42,12 +43,13 @@ const TopCategories: React.FC = () => {
               className="group block  transition-all bg-white overflow-hidden text-left"
             >
               {/* Asset Space */}
-              <div className=" aspect-square px-6 py-0y flex items-center justify-center  relative overflow-hidden">
-                <img
+              <div className="aspect-square px-6 flex items-center justify-center relative overflow-hidden">
+                <Image
                   src={`/images/category/${category.slug}.png`}
                   alt={category.name}
-                  className="w-full h-full object-contain transform group-hover:scale-105 transition-transform duration-300 select-none filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.06)]"
-                  loading="lazy"
+                  fill
+                  sizes="(max-width: 1024px) 45vw, 22vw"
+                  className="object-contain p-4 transform group-hover:scale-105 transition-transform duration-300 select-none filter drop-shadow-[0_8px_16px_rgba(0,0,0,0.06)]"
                 />
               </div>
 

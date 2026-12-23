@@ -1,6 +1,5 @@
 // Newsletter.tsx
 import React from 'react';
-import { ArrowRight, MailCheck } from 'lucide-react';
 
 const Newsletter: React.FC = () => {
   return (

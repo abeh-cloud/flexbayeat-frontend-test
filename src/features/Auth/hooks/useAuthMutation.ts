@@ -7,6 +7,7 @@ import { authFetchEngine } from "../services/fetchEngine";
 import {
   commitSessionAction,
   destroySessionAction,
+  getRefreshTokenForLogoutAction,
   setUserRoleAction,
 } from "../services/serverActions";
 import {
@@ -122,14 +123,15 @@ if (role === 'BUYER') {
   router.replace(addressData.length === 0 ? '/buyer/setup-address' : '/buyer/account');
 
 } else if (role === 'VENDOR') {
-  const vendorProfile = await queryClient.fetchQuery({
-    queryKey: ['vendor-profile'],
-    queryFn: vendorFetchEngine.getProfile,
-  });
-  if (vendorProfile.status === 'PENDING_APPROVAL') {
-    router.replace('/vendor/dashboard'); // gate inside (dashboard) layout shows pending screen
-  } else {
+  try {
+    await queryClient.fetchQuery({
+      queryKey: ['vendor-profile'],
+      queryFn: vendorFetchEngine.getProfile,
+    });
     router.replace('/vendor/dashboard');
+  } catch {
+    // 404 — vendor signed up via OTP/password but has not submitted business profile yet
+    router.replace('/vendor/complete-registration');
   }
 
 } else if (role === 'RIDER') {
@@ -269,7 +271,8 @@ if (role === 'BUYER') {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await authFetchEngine.logoutUser();
+      const rt = await getRefreshTokenForLogoutAction();
+      await authFetchEngine.logoutUser(rt);
       await destroySessionAction();
     },
     onSuccess: () => {

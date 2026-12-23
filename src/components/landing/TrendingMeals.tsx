@@ -1,17 +1,12 @@
 // TrendingMeals.tsx
 'use client';
 import React, { useState } from 'react';
-import { Flame, ShoppingBag, Heart } from 'lucide-react';
+import { Flame } from 'lucide-react';
 import { useTrendingMealsQuery } from '@/features/Buyer/hooks/useTrendingMealsQuery';
 import Link from 'next/link';
 import { MealBrowseCard } from '@/features/Buyer/components/MealBrowseCard';
 import { MealDetailSheet } from '@/features/Buyer/components/MealDetailSheet';
 import { BrowsableMeal } from '@/features/Buyer/hooks/useAllMealsQuery';
-
-function formatPrice(price: string): string {
-  const n = Number(price);
-  return Number.isFinite(n) ? n.toLocaleString() : price;
-}
 
 const TrendingMeals: React.FC = () => {
   const { trendingMeals, isLoadingMeals, isErrorMeals } = useTrendingMealsQuery(8);

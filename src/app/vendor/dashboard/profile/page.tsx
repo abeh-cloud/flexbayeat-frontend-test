@@ -34,7 +34,7 @@ export default function VendorProfilePage() {
         <div className="flex items-start gap-3 border border-red-200 bg-red-50 px-5 py-4">
           <AlertCircle size={16} className="text-red-500 mt-0.5 shrink-0" />
           <div>
-            <p className="text-sm font-bold text-red-700">Couldn't load your profile</p>
+            <p className="text-sm font-bold text-red-700">Couldn&apos;t load your profile</p>
             <p className="text-xs text-red-600">
               Something went wrong.{' '}
               <button onClick={() => refetchVendorProfile()} className="underline font-semibold">

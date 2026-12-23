@@ -1,6 +1,6 @@
 'use client';
 
-import React, { ReactNode, useEffect, useState } from 'react';
+import React, { ReactNode, useEffect, useSyncExternalStore } from 'react';
 import { useProfileQuery } from '@/features/Auth/hooks/useProfileQuery';
 import { useRouter } from 'next/navigation';
 import LoadingScreen from './loading';
@@ -14,16 +14,18 @@ const ROLE_REDIRECTS: Record<string, string> = {
   ADMIN: '/admin/dashboard',
 };
 
+const emptySubscribe = () => () => {};
+
 const MainLayout = ({ children }: { children: ReactNode }) => {
   const { user, isLoadingProfile } = useProfileQuery();
   const router = useRouter();
   
-  // Safe hydration mount check
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  // Safe hydration mount check without synchronous setState in useEffect
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!isMounted || isLoadingProfile || !user) return;

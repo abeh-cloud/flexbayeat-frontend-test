@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, User, Bike, Hash, Calendar, FileText, Check, X } from 'lucide-react';
+import { Loader2, Bike, Hash, Calendar, FileText, X } from 'lucide-react';
 import { PendingRider } from '../types';
 import { useApprovalMutation } from '../hooks/useApprovalMutation';
 import Link from 'next/link';

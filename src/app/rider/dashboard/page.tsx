@@ -237,7 +237,7 @@ export default function RiderDashboardPage() {
             </Link>
           </div>
         ) : (
-          <div className="space-y-2">
+<div className="space-y-2">
             {activeDeliveries.slice(0, 5).map((del) => {
               const meta = statusMeta(del.status);
               const earnings = formatXAF(deliveryEarnings(del));

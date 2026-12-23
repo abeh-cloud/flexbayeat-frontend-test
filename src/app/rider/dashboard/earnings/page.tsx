@@ -144,7 +144,7 @@ export default function EarningsPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+<div className="space-y-2">
             {earningsHistory.map((entry) => {
               const badge = stateBadge(entry.status, EARNING_STATES);
               const isWithdrawal = entry.type === 'WITHDRAWAL';
@@ -205,7 +205,7 @@ export default function EarningsPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+<div className="space-y-2">
             {payouts.map((p) => {
               const badge = stateBadge(p.status, PAYOUT_STATES);
               const ref = p.reference ?? (p.id ? `#${p.id.slice(-6).toUpperCase()}` : '—');

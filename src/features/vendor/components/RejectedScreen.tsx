@@ -70,7 +70,7 @@ export function RejectedScreen({ rejectionReason }: RejectedScreenProps) {
             Application Not Approved
           </h1>
           <p className="text-sm font-medium text-zinc-500 mt-3 leading-relaxed">
-            Unfortunately your vendor application wasn't approved this time.
+            Unfortunately your vendor application wasn&apos;t approved this time.
           </p>
         </div>
 

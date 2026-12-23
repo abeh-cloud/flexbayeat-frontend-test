@@ -1,4 +1,4 @@
-// src/app/(main)/buyer/account/orders/[id]/page.tsx
+// src/app/buyer/account/orders/[id]/page.tsx
 "use client";
 import { useParams } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
@@ -56,9 +56,9 @@ function statusMeta(status: string | undefined) {
   );
 }
 
-function formatPrice(value: string): string {
+function formatPrice(value: string | number): string {
   const n = Number(value);
-  return Number.isFinite(n) ? n.toLocaleString("fr-FR") : value;
+  return Number.isFinite(n) ? n.toLocaleString("fr-FR") : String(value);
 }
 
 function riderName(
@@ -629,7 +629,7 @@ export default function OrderDetailPage() {
 
       {/* Delivery address */}
       <section className="mt-6">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-3">
+<h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-3">
           Delivery address
         </h2>
         <div className="bg-white border border-zinc-200/70 px-4 py-3 flex items-start gap-2.5">
@@ -652,7 +652,7 @@ export default function OrderDetailPage() {
       {/* Special instructions */}
       {order.specialInstructions && (
         <section className="mt-6">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-3">
+<h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-3">
             Instructions
           </h2>
           <p className="text-sm text-zinc-600 bg-white border border-zinc-200/70 px-4 py-3">
@@ -661,7 +661,7 @@ export default function OrderDetailPage() {
         </section>
       )}
 
-      {/* Price breakdown */}
+{/* Price breakdown */}
       <section className="mt-6">
         <div className="bg-white border border-zinc-200/70 px-4 py-3 space-y-2">
           <div className="flex items-center justify-between text-sm text-zinc-600">
@@ -717,7 +717,7 @@ export default function OrderDetailPage() {
         </section>
       )}
 
-      {/* Action buttons */}
+{/* Action buttons */}
       <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Retry Payment Button (if payment is failed or pending and not COD) */}
         {(order.paymentStatus === 'FAILED' || (order.paymentStatus === 'PENDING' && order.status !== 'CANCELLED')) && (

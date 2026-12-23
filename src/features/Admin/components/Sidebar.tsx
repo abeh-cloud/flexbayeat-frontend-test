@@ -11,12 +11,13 @@ import {
   ShieldCheck,
   X,
   Truck,
-  ChevronDown,
   MapPin,
   ClipboardCheck,
   CreditCard,
   ArrowDownUp,
   FileSpreadsheet,
+  Wallet,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface NavItem {
@@ -59,6 +60,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: 'Escrow Ledger', href: '/admin/dashboard/escrow', icon: ShieldCheck },
       { label: 'Payouts Queue', href: '/admin/dashboard/payouts', icon: ArrowDownUp },
       { label: 'Reconciliation', href: '/admin/dashboard/financials', icon: FileSpreadsheet },
+      { label: 'Disputes & SLA', href: '/admin/dashboard/disputes', icon: AlertTriangle },
     ],
   },
   {

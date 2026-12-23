@@ -24,7 +24,7 @@ const AUTH_PREFIXES = [
 ];
 
 // (main) browsing pages — buyers can access freely, others get redirected to their dashboard
-const MAIN_PREFIXES = ['/', '/menu', '/restaurant', '/search', '/cart', '/checkout'];
+const MAIN_PREFIXES = ['/', '/meals', '/restaurants', '/restaurant', '/search', '/cart', '/checkout', '/orders'];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -46,12 +46,12 @@ export function proxy(request: NextRequest) {
 
   // ── 2. OTP signup guard ───────────────────────────────────────────────────
   if (
-    pathname.startsWith('/buyer/signup') &&
+    (pathname.startsWith('/auth/buyer/signup') || pathname.startsWith('/buyer/signup')) &&
     request.nextUrl.searchParams.get('step') === 'complete'
   ) {
     const otpVerified = request.cookies.get('fb_otp_verified')?.value;
     if (!otpVerified) {
-      return NextResponse.redirect(new URL('/buyer/signup', request.url));
+      return NextResponse.redirect(new URL('/auth/buyer/signup', request.url));
     }
   }
 
@@ -74,10 +74,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ── 4. /buyer/account/* — authenticated BUYER only ───────────────────────
-  if (pathname.startsWith('/buyer/account') || pathname.startsWith('/buyer/setup-address')) {
+  // ── 4. /buyer/account/* & /checkout — authenticated BUYER only ────────────
+  if (
+    pathname.startsWith('/buyer/account') ||
+    pathname.startsWith('/buyer/setup-address') ||
+    pathname.startsWith('/checkout')
+  ) {
     if (!sessionToken) {
-      const loginUrl = new URL('/buyer/login', request.url);
+      const loginUrl = new URL('/auth/buyer/login', request.url);
       loginUrl.searchParams.set('next', pathname);
       return NextResponse.redirect(loginUrl);
     }
