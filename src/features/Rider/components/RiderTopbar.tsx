@@ -144,6 +144,7 @@ export function RiderTopbar({
               className="flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-lg hover:bg-zinc-50 transition-colors group"
             >
               {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatarUrl}
                   alt={displayName}
@@ -179,6 +180,7 @@ export function RiderTopbar({
                   <div className="px-4 py-3 border-b border-zinc-100">
                     <div className="flex items-center gap-3">
                       {avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={avatarUrl}
                           alt={displayName}

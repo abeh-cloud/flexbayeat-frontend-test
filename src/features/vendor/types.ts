@@ -2,7 +2,7 @@
 
 export type VendorStatus =
   | "PENDING_APPROVAL"
-  | "APPROVED"
+  | "ACTIVE"
   | "REJECTED"
   | "SUSPENDED";
 

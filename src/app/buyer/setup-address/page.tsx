@@ -19,8 +19,10 @@ export default function AddressSetupPage() {
     try {
       await createAddressAsync({ ...payload, isDefault: true });
       router.replace('/buyer/account/profile');
-    } catch (err: any) {
-      setServerError(err?.message || 'Failed to save address. Please try again.');
+    } catch (err: unknown) {
+      setServerError(
+        err instanceof Error ? err.message : 'Failed to save address. Please try again.',
+      );
     }
   };
 

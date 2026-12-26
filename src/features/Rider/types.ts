@@ -159,6 +159,17 @@ export interface EstimatedEarnings {
   netEarning?: number;
 }
 
+export interface NavigationTarget {
+  latitude: number;
+  longitude: number;
+  googleMapsUrl: string;
+}
+
+export interface DeliveryNavigation {
+  restaurant: NavigationTarget | null;
+  customer: NavigationTarget | null;
+}
+
 export interface DeliveryTask {
   id?: string;
   orderId?: string;
@@ -221,7 +232,11 @@ export interface DeliveryTask {
   subtotal?: string;
   total?: string;
   specialInstructions?: string | null;
-  estimatedDistanceKm?: number;
+  estimatedDistanceKm?: number | null;
+  riderToRestaurantDistanceKm?: number | null;
+  restaurantToCustomerDistanceKm?: number | null;
+  totalTripDistanceKm?: number | null;
+  navigation?: DeliveryNavigation;
   earnings?: number; // spec fallback
   estimatedEarnings?: EstimatedEarnings;
 }
@@ -238,6 +253,8 @@ export interface DeclineDeliveryDto {
 
 export interface ConfirmPickupDto {
   note?: string;
+  latitude?: number;
+  longitude?: number;
   photo?: File;
 }
 
@@ -257,11 +274,16 @@ export interface UpdateDeliveryStatusDto {
 }
 
 export interface DeliveryActionResponse {
+  id?: string;
   success?: boolean;
   deliveryId?: string;
   status?: string;
   pickedUpAt?: string;
   deliveredAt?: string;
+  riderToRestaurantDistanceKm?: number | null;
+  restaurantToCustomerDistanceKm?: number | null;
+  totalTripDistanceKm?: number | null;
+  navigation?: DeliveryNavigation;
 }
 
 // ── Earnings ──────────────────────────────────────────────────────────────────
@@ -285,22 +307,52 @@ export interface EarningsEntry {
   settledAt?: string;
 }
 
-// ── Payouts ───────────────────────────────────────────────────────────────────
+// ── Wallet & Payouts ──────────────────────────────────────────────────────────
+export type PayoutMethod = "MTN_MOBILE_MONEY" | "ORANGE_MONEY";
+
+export interface RiderWalletSummary {
+  id: string;
+  balance: number;
+  totalEarned: number;
+  totalPaidOut: number;
+  currency: string;
+  minPayoutAmount: number;
+  pendingPayoutsCount: number;
+  pendingPayoutsTotal: number;
+  completedPayoutsCount: number;
+  completedPayoutsTotal: number;
+}
+
 export interface Payout {
   id?: string;
-  amount?: string;
+  amount?: string | number;
+  currency?: string;
   status?: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+  method?: string;
   paymentMethod?: string;
+  destinationAccount?: string;
+  gatewayRef?: string | null;
   reference?: string;
   note?: string;
+  failureReason?: string | null;
+  createdAt?: string;
+  processedAt?: string | null;
   requestedAt?: string;
   completedAt?: string;
 }
 
+export interface PayoutHistoryResponse {
+  payouts: Payout[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface RequestPayoutPayload {
   amount: number;
-  paymentMethod?: string;
-  note?: string;
+  method: PayoutMethod;
+  accountNumber: string;
 }
 
 // ── Demand Heatmap ────────────────────────────────────────────────────────────

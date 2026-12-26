@@ -1,129 +1,237 @@
 // src/app/(main)/checkout/page.tsx
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useQueryClient } from '@tanstack/react-query';
-import { ShoppingBag, AlertCircle, X, ShieldCheck } from 'lucide-react';
-import { toast } from 'sonner';
+import { Loader2, PhoneCall, ShoppingBag, AlertCircle, X, ShieldCheck } from 'lucide-react';
 import { useCartQuery } from '@/features/Buyer/hooks/useCartQuery';
 import { useVendorsQuery } from '@/features/Buyer/hooks/useVendorsQuery';
 import { useAddressesQuery } from '@/features/Addresses/hooks/useAddressesQuery';
 import { useOrderMutation } from '@/features/Buyer/hooks/useOrderMutation';
-import { useProfileQuery } from '@/features/Auth/hooks/useProfileQuery';
+import { orderFetchEngine } from '@/features/Buyer/services/orderFetchEngine';
 import { CheckoutAddressSelector } from '@/features/Buyer/components/CheckoutAddressSelector';
-import { CartSummary } from '@/features/Buyer/components/CartSummary';
 import {
-  PaymentMethodSelector,
-  UssdPushModal,
-  usePaymentMutation,
   PaymentMethod,
-} from '@/features/Payment';
+  PaymentMethodSelector,
+} from '@/features/Buyer/components/PaymentMethodSelector';
+import { CartSummary } from '@/features/Buyer/components/CartSummary';
+import { getSocket } from '@/lib/socket';
+import { toast } from 'sonner';
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { cart, isCartEmpty, isLoadingCart } = useCartQuery();
   const { vendors } = useVendorsQuery();
   const { addresses, hasAddresses, isLoadingAddresses } = useAddressesQuery();
-  const { user } = useProfileQuery();
-  const { checkoutAsync, isCheckingOut } = useOrderMutation();
-  const { initiatePaymentAsync, isInitiating } = usePaymentMutation();
+  const {
+    checkoutAsync,
+    isCheckingOut,
+    initiatePaymentAsync,
+    isInitiatingPayment,
+  } = useOrderMutation();
 
-  const defaultAddressId = addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? null;
-  const [userSelectedAddressId, setUserSelectedAddressId] = useState<string | null>(null);
-  const selectedAddressId = userSelectedAddressId ?? defaultAddressId;
-
-  const defaultPhone = user?.phone ? user.phone.replace('+237', '').replace(/\s+/g, '').trim().slice(0, 9) : '';
-  const [userPhone, setUserPhone] = useState<string | null>(null);
-  const paymentPhone = userPhone ?? defaultPhone;
-
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('MTN_MOBILE_MONEY');
-  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [userSelectedAddressId, setSelectedAddressId] = useState<string | null>(
+    null,
+  );
+  const selectedAddressId =
+    userSelectedAddressId ??
+    addresses.find((a) => a.isDefault)?.id ??
+    addresses[0]?.id ??
+    null;
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>('MTN_MOBILE_MONEY');
+  const [payerPhone, setPayerPhone] = useState('');
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [showPromoInput, setShowPromoInput] = useState(false);
+
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
-  // Active USSD Push Modal State
-  const [activePaymentOrder, setActivePaymentOrder] = useState<{
+  const [awaitingPayment, setAwaitingPayment] = useState<{
     orderId: string;
     orderNumber: string;
-    amount: number;
-    phone: string;
-    paymentUrl?: string;
+    chargedAmount: number;
+    message: string;
+    isRedirecting?: boolean;
   } | null>(null);
 
-  const vendor = cart ? vendors.find((v) => v.id === cart.vendorProfileId) : null;
+  // Listen via WebSocket + 4s polling fallback while awaiting Mobile Money PIN confirmation
+  useEffect(() => {
+    if (!awaitingPayment) return;
 
-  const validatePayment = (): boolean => {
-    setPhoneError(null);
-    if (paymentMethod === 'MTN_MOBILE_MONEY' || paymentMethod === 'ORANGE_MONEY') {
-      const cleanPhone = paymentPhone.trim();
-      if (!cleanPhone) {
-        setPhoneError('Please enter your mobile money phone number.');
-        return false;
+    const socket = getSocket();
+    const targetOrderId = awaitingPayment.orderId;
+    const targetOrderNumber = awaitingPayment.orderNumber;
+
+    const onPaymentSuccess = (data: { orderId?: string; orderNumber?: string }) => {
+      if (
+        data?.orderId === targetOrderId ||
+        data?.orderNumber === targetOrderNumber
+      ) {
+        toast.success('Payment confirmed! Your order is locked in escrow.');
+        setAwaitingPayment(null);
+        router.push(`/buyer/account/orders/${targetOrderId}`);
       }
-      if (cleanPhone.length !== 9 || !cleanPhone.startsWith('6')) {
-        setPhoneError('Enter a valid 9-digit Cameroon phone number (e.g. 670000000).');
-        return false;
+    };
+
+    const onPaymentFailed = (data: {
+      orderId?: string;
+      orderNumber?: string;
+      reason?: string;
+    }) => {
+      if (
+        data?.orderId === targetOrderId ||
+        data?.orderNumber === targetOrderNumber
+      ) {
+        toast.error('Payment failed', {
+          description: data.reason || 'You can retry payment from your order page.',
+        });
+        setAwaitingPayment(null);
+        router.push(`/buyer/account/orders/${targetOrderId}`);
       }
-    }
-    return true;
-  };
+    };
+
+    socket.on('paymentSuccess', onPaymentSuccess);
+    socket.on('paymentFailed', onPaymentFailed);
+
+    const pollInterval = setInterval(async () => {
+      try {
+        const statusRes = await orderFetchEngine.checkPaymentStatus(
+          targetOrderNumber,
+        );
+        if (statusRes.paymentStatus === 'SUCCESS' || statusRes.verified) {
+          clearInterval(pollInterval);
+          toast.success('Payment confirmed!');
+          setAwaitingPayment(null);
+          router.push(`/buyer/account/orders/${targetOrderId}`);
+        } else if (statusRes.paymentStatus === 'FAILED') {
+          clearInterval(pollInterval);
+          toast.error('Payment failed or declined.');
+          setAwaitingPayment(null);
+          router.push(`/buyer/account/orders/${targetOrderId}`);
+        }
+      } catch {
+        // Keep polling quietly
+      }
+    }, 4000);
+
+    return () => {
+      clearInterval(pollInterval);
+      socket.off('paymentSuccess', onPaymentSuccess);
+      socket.off('paymentFailed', onPaymentFailed);
+    };
+  }, [awaitingPayment, router]);
+
+  const vendor = cart ? vendors.find((v) => v.id === cart.vendorProfileId) : null;
+  const isMobileMoney =
+    paymentMethod === 'MTN_MOBILE_MONEY' || paymentMethod === 'ORANGE_MONEY';
 
   const handlePlaceOrder = async () => {
-    setCheckoutError(null);
-    if (!selectedAddressId) {
-      const msg = 'Please select or add a delivery address to place your order.';
-      setCheckoutError(msg);
-      toast.error('Delivery address required', { description: msg });
-      return;
-    }
-
-    if (!validatePayment()) {
+    if (!selectedAddressId) return;
+    if (isMobileMoney && payerPhone.trim().length < 9) {
+      toast.error('Enter a valid 9-digit Cameroon Mobile Money number');
       return;
     }
 
     try {
+      setCheckoutError(null);
       const createdOrder = await checkoutAsync({
         deliveryAddressId: selectedAddressId,
         promoCode: promoCode.trim() || undefined,
         specialInstructions: specialInstructions.trim() || undefined,
+        paymentMethod: isMobileMoney ? paymentMethod : undefined,
       });
 
-      const orderIdentifier = createdOrder?.orderNumber || createdOrder?.id;
-      const orderTotal = Number(createdOrder?.total || cart?.total || 0);
+      if (!isMobileMoney) {
+        router.push(`/buyer/account/orders/${createdOrder.id}`);
+        return;
+      }
 
-      // Cash on Delivery is disabled - mobile money only
       try {
-        const initRes = await initiatePaymentAsync({
-          orderId: orderIdentifier,
-          phone: paymentPhone.trim(),
+        const payRes = await initiatePaymentAsync({
+          orderId: createdOrder.orderNumber,
+          phone: payerPhone.trim(),
           method: paymentMethod,
           channel: 'FAPSHI',
-          locale: 'fr',
+          locale: 'en',
         });
 
-        // Open USSD prompt modal
-        setActivePaymentOrder({
-          orderId: createdOrder?.id || orderIdentifier,
-          orderNumber: orderIdentifier,
-          amount: orderTotal,
-          phone: paymentPhone.trim(),
-          paymentUrl: initRes.paymentUrl,
+        const fallbackRedirectUrl = payRes.paymentUrl || payRes.paymentLink;
+
+        // Option 2 (Fallback): Direct USSD push failed -> automatically redirect user to Fapshi (no manual link)
+        if (!payRes.directPay && fallbackRedirectUrl) {
+          setAwaitingPayment({
+            orderId: createdOrder.id,
+            orderNumber: createdOrder.orderNumber,
+            chargedAmount: payRes.chargedAmount,
+            message: 'Redirecting you automatically to complete your payment...',
+            isRedirecting: true,
+          });
+          window.location.assign(fallbackRedirectUrl);
+          return;
+        }
+
+        // Option 1 (Primary): USSD push sent directly to customer's phone
+        setAwaitingPayment({
+          orderId: createdOrder.id,
+          orderNumber: createdOrder.orderNumber,
+          chargedAmount: payRes.chargedAmount,
+          message: payRes.message,
+          isRedirecting: false,
         });
-      } catch (payErr: unknown) {
-        // Do not redirect on payment initiation failure; keep user on checkout to correct/retry
-        const msg = payErr instanceof Error ? payErr.message : 'Payment prompt could not be sent. Please check your phone number and try again.';
-        setCheckoutError(msg);
-        toast.error('Payment initiation failed', { description: msg });
+      } catch {
+        // Order was created; redirect to order detail so buyer can retry payment
+        router.push(`/buyer/account/orders/${createdOrder.id}`);
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Checkout failed. Please review your cart and try again.';
-      setCheckoutError(msg);
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : 'Checkout failed. Please try again.');
     }
   };
+
+  if (awaitingPayment) {
+    return (
+      <main className="max-w-lg mx-auto px-4 py-16">
+        <div className="border border-amber-200 bg-white rounded-[2px] p-6 text-center space-y-4 shadow-sm">
+          <div className="mx-auto h-12 w-12 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+            {awaitingPayment.isRedirecting ? (
+              <Loader2 size={22} className="animate-spin" />
+            ) : (
+              <PhoneCall size={22} />
+            )}
+          </div>
+          <h1 className="text-lg font-black text-neutral-950">
+            {awaitingPayment.isRedirecting
+              ? 'Redirecting to Secure Payment...'
+              : 'Authorize Mobile Money Payment'}
+          </h1>
+          <p className="text-sm text-neutral-600">{awaitingPayment.message}</p>
+          <p className="text-base font-black text-neutral-950">
+            Amount: {awaitingPayment.chargedAmount.toLocaleString()} XAF
+          </p>
+
+          <div className="flex items-center justify-center gap-2 text-xs text-neutral-500 pt-2">
+            <Loader2 size={14} className="animate-spin text-amber-500" />
+            <span>
+              {awaitingPayment.isRedirecting
+                ? 'Opening secure Mobile Money checkout automatically...'
+                : 'Waiting for Mobile Money PIN confirmation on your phone...'}
+            </span>
+          </div>
+
+          {!awaitingPayment.isRedirecting && (
+            <div className="pt-3 border-t border-neutral-100">
+              <Link
+                href={`/buyer/account/orders/${awaitingPayment.orderId}`}
+                className="text-xs font-semibold text-neutral-600 hover:text-neutral-900 underline"
+              >
+                View order details & status
+              </Link>
+            </div>
+          )}
+        </div>
+      </main>
+    );
+  }
 
   if (isLoadingCart || isLoadingAddresses) {
     return (
@@ -154,15 +262,19 @@ export default function CheckoutPage() {
     );
   }
 
-  const isProcessing = isCheckingOut || isInitiating;
-  const canPlaceOrder = !!selectedAddressId && hasAddresses && !isProcessing;
+  const isBusy = isCheckingOut || isInitiatingPayment;
+  const canPlaceOrder =
+    !!selectedAddressId &&
+    hasAddresses &&
+    !isBusy &&
+    (!isMobileMoney || payerPhone.trim().length === 9);
 
-  const paymentBtnLabel = () => {
-    if (isProcessing) return 'Processing order…';
-    if (paymentMethod === 'MTN_MOBILE_MONEY') return 'Pay with MTN Mobile Money';
-    if (paymentMethod === 'ORANGE_MONEY') return 'Pay with Orange Money';
-    return 'Pay Now';
-  };
+  const methodLabel =
+    paymentMethod === 'MTN_MOBILE_MONEY'
+      ? 'Pay with MTN MoMo'
+      : paymentMethod === 'ORANGE_MONEY'
+      ? 'Pay with Orange Money'
+      : 'Place order · Cash on Delivery';
 
   return (
     <main className="max-w-6xl mx-auto px-4 lg:px-8 py-8">
@@ -180,7 +292,7 @@ export default function CheckoutPage() {
             <CheckoutAddressSelector
               addresses={addresses}
               selectedId={selectedAddressId}
-              onSelect={setUserSelectedAddressId}
+              onSelect={setSelectedAddressId}
             />
           </section>
 
@@ -189,17 +301,10 @@ export default function CheckoutPage() {
               Payment method
             </h2>
             <PaymentMethodSelector
-              selectedMethod={paymentMethod}
-              onSelectMethod={(m) => {
-                setPaymentMethod(m);
-                setPhoneError(null);
-              }}
-              phone={paymentPhone}
-              onPhoneChange={(p) => {
-                setUserPhone(p);
-                setPhoneError(null);
-              }}
-              phoneError={phoneError}
+              value={paymentMethod}
+              onChange={setPaymentMethod}
+              phone={payerPhone}
+              onPhoneChange={setPayerPhone}
             />
           </section>
 
@@ -270,7 +375,7 @@ export default function CheckoutPage() {
             disabled={!canPlaceOrder}
             className="w-full py-3 text-sm font-bold uppercase tracking-wide bg-neutral-950 text-white rounded-[2px] hover:bg-neutral-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {paymentBtnLabel()}
+            {isBusy ? 'Processing...' : methodLabel}
           </button>
 
           <div className="text-[11px] text-neutral-500 flex items-center justify-center gap-1.5 pt-1">
@@ -280,27 +385,6 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      {/* USSD PIN Push Modal */}
-      {activePaymentOrder && (
-        <UssdPushModal
-          open={!!activePaymentOrder}
-          orderId={activePaymentOrder.orderId}
-          orderNumber={activePaymentOrder.orderNumber}
-          amount={activePaymentOrder.amount}
-          phone={activePaymentOrder.phone}
-          paymentUrl={activePaymentOrder.paymentUrl}
-          onSuccess={({ orderId, orderNumber }) => {
-            queryClient.invalidateQueries({ queryKey: ['cart'] });
-            queryClient.invalidateQueries({ queryKey: ['orders'] });
-            toast.success('Order placed & payment confirmed!', { duration: 4000 });
-            router.push(`/buyer/account/orders/${orderNumber || orderId}`);
-          }}
-          onClose={() => {
-            // Keep customer on checkout if payment was not confirmed
-            setActivePaymentOrder(null);
-          }}
-        />
-      )}
     </main>
   );
 }

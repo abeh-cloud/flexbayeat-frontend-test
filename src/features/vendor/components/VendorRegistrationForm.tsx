@@ -1,7 +1,7 @@
 // src/features/Vendor/components/VendorRegistrationForm.tsx
 "use client";
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -14,25 +14,15 @@ import {
   FileText,
   ImageIcon,
   AlertCircle,
-} from "lucide-react";
-import { VendorProfilePayload } from "../types";
-
-const GEO_KEY = process.env.NEXT_PUBLIC_GEOAPIFY_KEY;
-
-interface GeoapifyFeature {
-  properties: {
-    place_id: string;
-    formatted: string;
-    name?: string;
-    street?: string;
-    housenumber?: string;
-    suburb?: string;
-    city?: string;
-    state?: string;
-    lat: number;
-    lon: number;
-  };
-}
+} from 'lucide-react';
+import { VendorProfilePayload } from '../types';
+import {
+  fetchPlaceSuggestions,
+  fetchPlaceDetails,
+  reverseGeocode,
+  staticMapUrl,
+  GooglePlacePrediction,
+} from '@/lib/googleMaps';
 
 const schema = z.object({
   businessName: z.string().min(1, "Business name is required"),
@@ -81,10 +71,9 @@ export function VendorRegistrationForm({
   serverError,
 }: VendorRegistrationFormProps) {
   const [query, setQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<GeoapifyFeature[]>([]);
+  const [suggestions, setSuggestions] = useState<GooglePlacePrediction[]>([]);
   const [isFetchingSuggestions, setIsFetchingSuggestions] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
-  const [showMap, setShowMap] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [docFiles, setDocFiles] = useState<File[]>([]);
@@ -98,18 +87,15 @@ export function VendorRegistrationForm({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
   });
 
-  const lat = watch("latitude");
-  const lng = watch("longitude");
-
-  useEffect(() => {
-    if (lat && lng) setShowMap(true);
-  }, [lat, lng]);
+  const lat = useWatch({ control, name: "latitude" });
+  const lng = useWatch({ control, name: "longitude" });
+  const showMap = Boolean(lat && lng);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -124,23 +110,16 @@ export function VendorRegistrationForm({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // Geoapify autocomplete
+  // Google Places autocomplete
   const fetchSuggestions = useCallback(async (value: string) => {
-    if (value.length < 3 || !GEO_KEY) {
+    if (value.length < 3) {
       setSuggestions([]);
       return;
     }
     setIsFetchingSuggestions(true);
-    try {
-      const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(value)}&filter=countrycode:cm&limit=5&lang=en&apiKey=${GEO_KEY}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      setSuggestions(data.features ?? []);
-    } catch {
-      setSuggestions([]);
-    } finally {
-      setIsFetchingSuggestions(false);
-    }
+    const predictions = await fetchPlaceSuggestions(value);
+    setSuggestions(predictions);
+    setIsFetchingSuggestions(false);
   }, []);
 
   const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,26 +129,25 @@ export function VendorRegistrationForm({
     debounceRef.current = setTimeout(() => fetchSuggestions(value), 400);
   };
 
-  const handleSelectSuggestion = (feature: GeoapifyFeature) => {
-    const p = feature.properties;
-    const addressLine1 =
-      [p.housenumber, p.street].filter(Boolean).join(" ") ||
-      p.name ||
-      p.suburb ||
-      p.formatted.split(",")[0];
-    setValue("addressLine1", addressLine1);
-    setValue("city", p.city ?? "");
-    setValue("region", p.state ?? "");
-    setValue("latitude", p.lat);
-    setValue("longitude", p.lon);
-    setQuery(p.formatted);
+  const handleSelectSuggestion = async (prediction: GooglePlacePrediction) => {
     setSuggestions([]);
+    setQuery(prediction.formatted);
+    setIsFetchingSuggestions(true);
+    const details = await fetchPlaceDetails(prediction.placeId);
+    if (details) {
+      setValue("addressLine1", details.addressLine1);
+      setValue("city", details.city);
+      setValue("region", details.region);
+      setValue("latitude", details.latitude);
+      setValue("longitude", details.longitude);
+      setQuery(details.formatted || prediction.formatted);
+    }
+    setIsFetchingSuggestions(false);
   };
 
   const clearSearch = () => {
     setQuery("");
     setSuggestions([]);
-    setShowMap(false);
     setValue("addressLine1", "");
     setValue("city", "");
     setValue("region", "");
@@ -183,22 +161,19 @@ export function VendorRegistrationForm({
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude: detLat, longitude: detLng } = pos.coords;
-        try {
-          const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${detLat}&lon=${detLng}&lang=en&apiKey=${GEO_KEY}`;
-          const res = await fetch(url);
-          const data = await res.json();
-          const feature: GeoapifyFeature | undefined = data.features?.[0];
-          if (feature) handleSelectSuggestion(feature);
-          else {
-            setValue("latitude", detLat);
-            setValue("longitude", detLng);
-          }
-        } catch {
+        const details = await reverseGeocode(detLat, detLng);
+        if (details) {
+          setValue("addressLine1", details.addressLine1);
+          setValue("city", details.city);
+          setValue("region", details.region);
+          setValue("latitude", details.latitude);
+          setValue("longitude", details.longitude);
+          setQuery(details.formatted);
+        } else {
           setValue("latitude", detLat);
           setValue("longitude", detLng);
-        } finally {
-          setIsDetecting(false);
         }
+        setIsDetecting(false);
       },
       () => setIsDetecting(false),
       { timeout: 10000 },
@@ -254,9 +229,7 @@ export function VendorRegistrationForm({
   };
 
   const mapPreviewUrl =
-    lat && lng
-      ? `https://maps.geoapify.com/v1/staticmap?style=osm-bright&width=600&height=200&center=lonlat:${lng},${lat}&zoom=14&marker=lonlat:${lng},${lat};color:%23f59e0b;size:medium&apiKey=${GEO_KEY}`
-      : null;
+    lat && lng ? staticMapUrl(lat, lng) : null;
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -558,11 +531,11 @@ export function VendorRegistrationForm({
 
               {suggestions.length > 0 && (
                 <div className="absolute z-50 left-0 right-0 top-full mt-0.5 bg-white border border-zinc-200 shadow-md">
-                  {suggestions.map((feature) => (
+                  {suggestions.map((prediction) => (
                     <button
-                      key={feature.properties.place_id}
+                      key={prediction.placeId}
                       type="button"
-                      onClick={() => handleSelectSuggestion(feature)}
+                      onClick={() => handleSelectSuggestion(prediction)}
                       className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-amber-50 border-b border-zinc-100 last:border-0 transition-colors"
                     >
                       <MapPin
@@ -570,7 +543,7 @@ export function VendorRegistrationForm({
                         className="text-amber-500 mt-0.5 shrink-0"
                       />
                       <span className="text-sm text-zinc-700 leading-snug">
-                        {feature.properties.formatted}
+                        {prediction.formatted}
                       </span>
                     </button>
                   ))}

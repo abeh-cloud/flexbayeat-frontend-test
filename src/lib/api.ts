@@ -6,7 +6,10 @@ import axios, {
   AxiosResponse,
 } from 'axios';
 import Cookies from 'js-cookie';
-import { API_ROUTES } from './endpoints';
+import {
+  refreshSessionAction,
+  destroySessionAction,
+} from '@/features/Auth/services/serverActions';
 
 export const getApiBaseUrl = (): string => {
   const envUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://3.251.63.249:5000';
@@ -71,25 +74,12 @@ function processRefreshQueue(error: unknown, token: string | null = null) {
 }
 
 async function attemptTokenRefresh(): Promise<string> {
-  const refreshToken = Cookies.get('fb_refresh_token');
-  if (!refreshToken) throw new Error('No refresh token available');
-
-  const baseUrl = getApiBaseUrl();
-  const response = await axios.post<{ access_token: string }>(
-    `${baseUrl}${API_ROUTES.auth.refresh}`,
-    { refresh_token: refreshToken },
-    { headers: { 'Content-Type': 'application/json' } }
-  );
-
-  const newToken = response.data.access_token;
-  // Store new access token
-  Cookies.set('fb_session', newToken, {
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 7,
-  });
-  return newToken;
+  // fb_refresh_token is stored as an httpOnly cookie, so delegate refresh to a Server Action
+  const result = await refreshSessionAction();
+  if (!result.access_token) {
+    throw new Error('No refresh token available or session expired');
+  }
+  return result.access_token;
 }
 
 function shouldAttemptRefresh(): boolean {
@@ -106,9 +96,18 @@ function logoutUser() {
   Cookies.remove('fb_refresh_token');
   Cookies.remove('fb_user_role');
   Cookies.remove('fb_otp_verified');
+  destroySessionAction().catch(() => {});
   // Don't remove fb_stay_logged_in — preserve preference for next login
   if (typeof window !== 'undefined') {
-    window.location.replace('/auth/buyer/login');
+    const path = window.location.pathname;
+    const loginPath = path.startsWith('/vendor')
+      ? '/auth/vendor/login'
+      : path.startsWith('/rider')
+      ? '/auth/rider/login'
+      : path.startsWith('/admin')
+      ? '/auth/admin/login'
+      : '/auth/buyer/login';
+    window.location.replace(loginPath);
   }
 }
 
@@ -118,7 +117,6 @@ function logApiResponse(response: AxiosResponse) {
   const { config, status, data } = response;
   const url = config.url ?? '?';
   const method = (config.method ?? 'get').toUpperCase();
-  const preview = JSON.stringify(data).slice(0, 400);
   console.log(
     `%c[API] ${method} ${url} → ${status}`,
     'color: #22c55e; font-weight: 600;',
@@ -259,11 +257,12 @@ api.interceptors.response.use(
       console.error(`[API Error] ${status} ${reqUrl}:`, data);
     }
 
-    const finalError = new Error(parsedErrorMessage);
-    (finalError as any).statusCode = status;
-    (finalError as any).status = status;
-    (finalError as any).response = error.response;
-    (finalError as any).data = data;
+    const finalError = Object.assign(new Error(parsedErrorMessage), {
+      statusCode: status,
+      status,
+      response: error.response,
+      data,
+    });
     return Promise.reject(finalError);
   }
 );

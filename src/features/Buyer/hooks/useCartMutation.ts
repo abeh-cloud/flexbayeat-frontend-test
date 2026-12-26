@@ -14,7 +14,7 @@ export function useCartMutation() {
 
   const updateMutation = useMutation({
     mutationFn: (payload: UpdateCartPayload) => cartFetchEngine.updateCartItem(payload),
-    onSuccess: (_, variables) => {
+onSuccess: (_, variables) => {
       if (variables.quantity === 0) {
         toast.success('Item removed from cart', { duration: 3000 });
       } else {

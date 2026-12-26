@@ -11,12 +11,13 @@ import {
   ShieldCheck,
   X,
   Truck,
-  ChevronDown,
   MapPin,
   ClipboardCheck,
-  CreditCard,
   ArrowDownUp,
   FileSpreadsheet,
+  AlertTriangle,
+  ShoppingBag,
+  TrendingUp,
 } from 'lucide-react';
 
 interface NavItem {
@@ -36,6 +37,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: 'Dashboard',
     items: [
       { label: 'Overview', href: '/admin/dashboard', icon: LayoutGrid },
+      { label: 'All Orders', href: '/admin/dashboard/orders', icon: ShoppingBag },
     ],
   },
   {
@@ -47,18 +49,20 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: 'Approvals',
+    title: 'Directory & Docs',
     items: [
-      { label: 'Vendors', href: '/admin/dashboard/vendors', icon: Users },
-      { label: 'Riders', href: '/admin/dashboard/riders', icon: Bike },
+      { label: 'Vendors & Docs', href: '/admin/dashboard/vendors', icon: Users },
+      { label: 'Riders & Docs', href: '/admin/dashboard/riders', icon: Bike },
     ],
   },
   {
     title: 'Finance & Escrow',
     items: [
+      { label: 'Platform Revenue', href: '/admin/dashboard/revenue', icon: TrendingUp },
       { label: 'Escrow Ledger', href: '/admin/dashboard/escrow', icon: ShieldCheck },
       { label: 'Payouts Queue', href: '/admin/dashboard/payouts', icon: ArrowDownUp },
       { label: 'Reconciliation', href: '/admin/dashboard/financials', icon: FileSpreadsheet },
+      { label: 'Disputes & SLA', href: '/admin/dashboard/disputes', icon: AlertTriangle },
     ],
   },
   {

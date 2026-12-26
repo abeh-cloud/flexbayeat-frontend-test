@@ -1,6 +1,7 @@
 // src/app/rider/dashboard/deliveries/page.tsx
 'use client';
 import React, { useState, useRef } from 'react';
+import Image from 'next/image';
 import {
   Store,
   PowerOff,
@@ -14,6 +15,8 @@ import {
   Phone,
   User,
   Package,
+  MapPin,
+  ExternalLink,
 } from 'lucide-react';
 import {
   useAvailableDeliveriesQuery,
@@ -30,6 +33,15 @@ import {
   deliveryVendorName,
   deliveryDestAddr,
 } from '@/features/Rider/utils/format';
+import {
+  formatKm,
+  getCustomerNavigationUrl,
+  getDistanceMetersToRestaurant,
+  getRestaurantNavigationUrl,
+  PICKUP_GEOFENCE_METERS,
+  resolveFreshRiderCoords,
+  type GeoCoords,
+} from '@/features/Rider/utils/navigation';
 import type { DeliveryTask, DeliveryStatus } from '@/features/Rider/types';
 import {
   RiderBreadcrumbs,
@@ -52,7 +64,6 @@ const STATUS_LABELS: Record<DeliveryStatus, string> = {
   RETURNED: 'Returned',
 };
 
-/** Statuses that count as "active" — rider is mid-delivery. */
 const ACTIVE_DELIVERY_STATUSES: DeliveryStatus[] = [
   'ASSIGNED',
   'PICKED_UP',
@@ -68,17 +79,10 @@ function deliveryBuyerName(delivery: DeliveryTask | null): string {
   return [firstName, lastName].filter(Boolean).join(' ') || 'Buyer';
 }
 
-function deliveryDistance(delivery: DeliveryTask | null): string {
-  const d = delivery?.distanceKm;
-  if (!d) return '—';
-  const km = parseFloat(d);
-  return isNaN(km) ? d : `${km.toFixed(1)} km`;
-}
-
 function deliveryPickupAddr(delivery: DeliveryTask | null): string {
   const vp = delivery?.order?.vendorProfile ?? delivery?.vendorProfile ?? delivery?.vendor;
   if (!vp) return '—';
-  const parts = [vp.addressLine1, vp.city].filter(Boolean);
+  const parts = [vp.addressLine1 ?? vp.address, vp.city].filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : '—';
 }
 
@@ -87,7 +91,39 @@ function deliveryPickupPhone(delivery: DeliveryTask | null): string | null {
 }
 
 function deliveryBuyerPhone(delivery: DeliveryTask | null): string | null {
-  return delivery?.order?.buyerProfile?.user?.phone ?? null;
+  return delivery?.order?.buyerProfile?.user?.phone ?? delivery?.buyerProfile?.user?.phone ?? null;
+}
+
+function DistanceMetricsPills({ delivery }: { delivery: DeliveryTask }) {
+  const toRestaurant = formatKm(delivery.riderToRestaurantDistanceKm);
+  const toCustomer = formatKm(
+    delivery.restaurantToCustomerDistanceKm ??
+      delivery.distanceKm ??
+      delivery.estimatedDistanceKm,
+  );
+  const totalTrip = formatKm(delivery.totalTripDistanceKm);
+
+  if (!toRestaurant && !toCustomer && !totalTrip) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+      {toRestaurant && (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200/70 rounded-[3px] tabular-nums">
+          To Restaurant: {toRestaurant}
+        </span>
+      )}
+      {toCustomer && (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-blue-50 text-blue-800 border border-blue-200/70 rounded-[3px] tabular-nums">
+          Delivery: {toCustomer}
+        </span>
+      )}
+      {totalTrip && (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200 rounded-[3px] tabular-nums">
+          Total Trip: {totalTrip}
+        </span>
+      )}
+    </div>
+  );
 }
 
 // ── Main page ───────────────────────────────────────────────────────────────
@@ -99,6 +135,14 @@ export default function DeliveriesPage() {
 
   const isInactive = riderProfile?.status !== 'ACTIVE';
   const disabled = isInactive;
+
+  const profileFallbackCoords: GeoCoords | null =
+    riderProfile?.currentLatitude != null && riderProfile?.currentLongitude != null
+      ? {
+          latitude: riderProfile.currentLatitude,
+          longitude: riderProfile.currentLongitude,
+        }
+      : null;
 
   return (
     <div>
@@ -129,7 +173,10 @@ export default function DeliveriesPage() {
       )}
 
       <div className="space-y-5">
-        <ActiveSection disabled={disabled} />
+        <ActiveSection
+          disabled={disabled}
+          profileFallbackCoords={profileFallbackCoords}
+        />
       </div>
 
       {/* Inactive rider modal */}
@@ -149,33 +196,54 @@ export default function DeliveriesPage() {
 
 // ── Active section ──────────────────────────────────────────────────────────
 
-function ActiveSection({ disabled }: { disabled: boolean }) {
+function ActiveSection({
+  disabled,
+  profileFallbackCoords,
+}: {
+  disabled: boolean;
+  profileFallbackCoords: GeoCoords | null;
+}) {
   const { data: assignedDeliveries, isLoading, isError, refetch } =
     useAssignedDeliveriesQuery();
   const { data: availableDeliveries } = useAvailableDeliveriesQuery();
   const { confirmPickupAsync, isConfirmingPickup } = useRiderMutation();
-  const { lastPosition } = useRiderLocation();
+  const { lastPosition, refresh: refreshGps, isUpdating: isRefreshingGps } =
+    useRiderLocation();
 
   const [pickupModal, setPickupModal] = useState<DeliveryTask | null>(null);
+  const [pickupError, setPickupError] = useState<string | null>(null);
   const [deliverySheet, setDeliverySheet] = useState<DeliveryTask | null>(null);
 
-  // Find the active delivery (if any)
-  const activeDelivery = (assignedDeliveries ?? []).find(
+  const effectivePosition: GeoCoords | null = lastPosition ?? profileFallbackCoords;
+
+  const activeDeliveries = (assignedDeliveries ?? []).filter(
     (d) => d.status && ACTIVE_DELIVERY_STATUSES.includes(d.status),
   );
 
-  const hasActive = activeDelivery != null;
-
-  const handlePickupConfirm = (data: { note?: string; photo?: File }) => {
+  const handlePickupConfirm = async (data: { note?: string; photo?: File }) => {
     if (!pickupModal?.id) return;
-    confirmPickupAsync({
-      id: pickupModal.id,
-      payload: { note: data.note, photo: data.photo },
-    });
-    setPickupModal(null);
+    setPickupError(null);
+    const coords = await resolveFreshRiderCoords(effectivePosition);
+    try {
+      await confirmPickupAsync({
+        id: pickupModal.id,
+        payload: {
+          note: data.note,
+          photo: data.photo,
+          latitude: coords?.latitude,
+          longitude: coords?.longitude,
+        },
+      });
+      setPickupModal(null);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Could not confirm pickup. Ensure you are within 50m of the restaurant.';
+      setPickupError(msg);
+    }
   };
 
-  // Loading
   if (isLoading) {
     return (
       <div className="space-y-2.5">
@@ -185,7 +253,6 @@ function ActiveSection({ disabled }: { disabled: boolean }) {
     );
   }
 
-  // Error
   if (isError) {
     return (
       <div className="bg-white border border-zinc-200/70 px-6 py-10 text-center">
@@ -207,44 +274,51 @@ function ActiveSection({ disabled }: { disabled: boolean }) {
 
   return (
     <>
-      {/* Active delivery hero card */}
-      {activeDelivery && (
+      {/* Active delivery hero cards (supports up to 3 multi-order deliveries) */}
+      {activeDeliveries.map((delivery) => (
         <ActiveHeroCard
-          delivery={activeDelivery}
+          key={delivery.id ?? delivery.orderId}
+          delivery={delivery}
+          riderPosition={effectivePosition}
           onOpenPickup={() => {
-            setPickupModal(activeDelivery);
+            setPickupError(null);
+            setPickupModal(delivery);
           }}
           onOpenDelivery={() => {
-            setDeliverySheet(activeDelivery);
+            setDeliverySheet(delivery);
           }}
         />
-      )}
+      ))}
 
-      {/* Available deliveries (only when no active delivery) */}
-      {!hasActive && (
-        <AvailableList
-          deliveries={availableDeliveries ?? []}
-          disabled={disabled}
-        />
-      )}
+      {/* Available deliveries */}
+      <AvailableList
+        deliveries={availableDeliveries ?? []}
+        disabled={disabled || activeDeliveries.length >= 3}
+      />
 
-      {/* Inactive/blocked banner when active and available exist */}
-      {hasActive && (availableDeliveries ?? []).length > 0 && (
+      {activeDeliveries.length >= 3 && (availableDeliveries ?? []).length > 0 && (
         <div className="bg-zinc-50 border border-zinc-200 px-3 py-2 flex items-center gap-2">
           <Bike size={13} className="text-zinc-400 shrink-0" />
           <p className="text-xs text-zinc-500">
-            Complete your active delivery to accept new tasks.
+            Maximum of 3 active deliveries reached. Complete a delivery to accept more.
           </p>
         </div>
       )}
 
-      {/* Pickup modal */}
+      {/* Pickup modal with 50m geofence validation */}
       <PickupModal
         open={!!pickupModal}
         delivery={pickupModal}
+        riderPosition={effectivePosition}
+        onRefreshGps={refreshGps}
+        isRefreshingGps={isRefreshingGps}
+        geofenceError={pickupError}
         onConfirm={handlePickupConfirm}
         isPending={isConfirmingPickup}
-        onClose={() => setPickupModal(null)}
+        onClose={() => {
+          setPickupError(null);
+          setPickupModal(null);
+        }}
       />
 
       {/* Delivery confirmation bottom sheet */}
@@ -252,7 +326,7 @@ function ActiveSection({ disabled }: { disabled: boolean }) {
         <DeliveryConfirmSheet
           delivery={deliverySheet}
           onClose={() => setDeliverySheet(null)}
-          lastPosition={lastPosition}
+          lastPosition={effectivePosition}
         />
       )}
     </>
@@ -263,14 +337,16 @@ function ActiveSection({ disabled }: { disabled: boolean }) {
 
 function ActiveHeroCard({
   delivery,
+  riderPosition,
   onOpenPickup,
   onOpenDelivery,
 }: {
   delivery: DeliveryTask;
+  riderPosition: GeoCoords | null;
   onOpenPickup: () => void;
   onOpenDelivery: () => void;
 }) {
-  const { reportIssueAsync, isReportingIssue } =
+  const { reportIssueAsync, isReportingIssue, updateDeliveryStatus, isUpdatingDeliveryStatus } =
     useRiderMutation();
   const [issueModal, setIssueModal] = useState(false);
   const [issueText, setIssueText] = useState('');
@@ -284,39 +360,50 @@ function ActiveHeroCard({
   const destAddr = deliveryDestAddr(delivery);
   const pickupAddr = deliveryPickupAddr(delivery);
   const earnings = deliveryEarnings(delivery);
-  const distance = deliveryDistance(delivery);
   const buyerName = deliveryBuyerName(delivery);
   const vendorPhone = deliveryPickupPhone(delivery);
   const buyerPhone = deliveryBuyerPhone(delivery);
 
-  const orderRef = (
-    delivery.order?.orderNumber ??
-    delivery.orderNumber ??
-    delivery.orderId ??
-    ''
-  )
-    .slice(-8)
-    .toUpperCase() || '—';
+  const restaurantNavUrl = getRestaurantNavigationUrl(delivery, riderPosition);
+  const customerNavUrl = getCustomerNavigationUrl(delivery, riderPosition);
+  const distanceMetersToRest = isPickupStage
+    ? getDistanceMetersToRestaurant(delivery, riderPosition)
+    : null;
+  const roundedMeters =
+    distanceMetersToRest != null ? Math.round(distanceMetersToRest) : null;
+
+  const orderRef =
+    (
+      delivery.order?.orderNumber ??
+      delivery.orderNumber ??
+      delivery.orderId ??
+      ''
+    )
+      .slice(-8)
+      .toUpperCase() || '—';
 
   const items = delivery.order?.orderItems ?? delivery.orderItems ?? [];
+
+  const handleOpenExternalMaps = (url: string | null) => {
+    if (!url || typeof window === 'undefined') return;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <div className="bg-white border border-zinc-200/70">
       {/* Header row — order ref + status + payout */}
       <div className="px-4 pt-4 pb-3 flex items-center justify-between border-b border-zinc-100">
         <div className="flex items-center gap-2.5">
-          <p className="text-xs font-medium text-zinc-500">
-            #{orderRef}
-          </p>
+          <p className="text-xs font-medium text-zinc-500">#{orderRef}</p>
           <RiderBadge
             variant={
               isPickupStage
                 ? 'warning'
                 : isDeliveryStage
-                ? 'info'
-                : isDelivered
-                ? 'success'
-                : 'default'
+                  ? 'info'
+                  : isDelivered
+                    ? 'success'
+                    : 'default'
             }
           >
             {STATUS_LABELS[delivery.status!] ?? delivery.status}
@@ -330,27 +417,49 @@ function ActiveHeroCard({
       <div className="p-4 space-y-4">
         {/* Pickup stage info */}
         {isPickupStage && (
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
-              <Store size={14} className="text-amber-500" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-zinc-800">{vendorName}</p>
-              <p className="text-xs text-zinc-500 mt-0.5">{pickupAddr}</p>
-              <div className="flex items-center gap-2.5 mt-1.5 text-xs text-zinc-400">
-                {distance !== '—' && <span>{distance}</span>}
-                <span>{items.length} item{items.length !== 1 ? 's' : ''}</span>
+          <div className="space-y-2.5">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
+                <Store size={14} className="text-amber-500" />
               </div>
-              {vendorPhone && (
-                <a
-                  href={`tel:${vendorPhone}`}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 hover:text-amber-700 mt-1.5"
-                >
-                  <Phone size={10} />
-                  {vendorPhone}
-                </a>
-              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-zinc-800">{vendorName}</p>
+                <p className="text-xs text-zinc-500 mt-0.5">{pickupAddr}</p>
+                <DistanceMetricsPills delivery={delivery} />
+                <div className="flex items-center gap-3 mt-1.5 text-xs text-zinc-400">
+                  <span>
+                    {items.length} item{items.length !== 1 ? 's' : ''}
+                  </span>
+                  {vendorPhone && (
+                    <a
+                      href={`tel:${vendorPhone}`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 hover:text-amber-700"
+                    >
+                      <Phone size={10} />
+                      {vendorPhone}
+                    </a>
+                  )}
+                </div>
+              </div>
             </div>
+
+            {/* Live 50m proximity hint */}
+            {roundedMeters != null && (
+              <div
+                className={`px-3 py-2 rounded-[3px] border text-xs flex items-center justify-between gap-2 ${
+                  roundedMeters <= PICKUP_GEOFENCE_METERS
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-amber-50 border-amber-200 text-amber-800'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <MapPin size={12} className="shrink-0" />
+                  {roundedMeters <= PICKUP_GEOFENCE_METERS
+                    ? `At restaurant (${roundedMeters}m away) — ready to confirm pickup`
+                    : `Move closer to the restaurant (${roundedMeters}m away — max ${PICKUP_GEOFENCE_METERS}m)`}
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -363,9 +472,7 @@ function ActiveHeroCard({
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-zinc-800">{buyerName}</p>
               <p className="text-xs text-zinc-500 mt-0.5">{destAddr}</p>
-              <div className="flex items-center gap-2.5 mt-1.5 text-xs text-zinc-400">
-                {distance !== '—' && <span>{distance}</span>}
-              </div>
+              <DistanceMetricsPills delivery={delivery} />
               {buyerPhone && (
                 <a
                   href={`tel:${buyerPhone}`}
@@ -386,9 +493,9 @@ function ActiveHeroCard({
               Items
             </p>
             <div className="space-y-1">
-              {items.map((item) => (
+              {items.map((item, idx) => (
                 <div
-                  key={item.id}
+                  key={item.id ?? `${item.menuItemName ?? 'item'}-${idx}`}
                   className="flex items-center justify-between text-sm"
                 >
                   <span className="text-zinc-700 truncate">
@@ -422,26 +529,69 @@ function ActiveHeroCard({
 
         {/* Actions */}
         {!isDelivered && (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1 border-t border-zinc-100">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-zinc-100">
+            <div className="flex flex-wrap items-center gap-2">
               {isPickupStage && (
-                <RiderBtn
-                  variant="primary"
-                  icon={Navigation2}
-                  onClick={onOpenPickup}
-                >
-                  Confirm pickup
-                </RiderBtn>
+                <>
+                  {restaurantNavUrl && (
+                    <RiderBtn
+                      variant="secondary"
+                      icon={ExternalLink}
+                      onClick={() => handleOpenExternalMaps(restaurantNavUrl)}
+                    >
+                      Navigate to Restaurant
+                    </RiderBtn>
+                  )}
+                  <RiderBtn
+                    variant="primary"
+                    icon={Navigation2}
+                    onClick={onOpenPickup}
+                  >
+                    Confirm pickup
+                  </RiderBtn>
+                </>
               )}
+
               {isDeliveryStage && (
-                <RiderBtn
-                  variant="success"
-                  icon={Check}
-                  onClick={onOpenDelivery}
-                >
-                  Confirm delivery
-                </RiderBtn>
+                <>
+                  {customerNavUrl && (
+                    <RiderBtn
+                      variant="secondary"
+                      icon={ExternalLink}
+                      onClick={() => handleOpenExternalMaps(customerNavUrl)}
+                    >
+                      Navigate to Customer
+                    </RiderBtn>
+                  )}
+                  {delivery.status === 'PICKED_UP' && delivery.id && (
+                    <RiderBtn
+                      variant="secondary"
+                      icon={Bike}
+                      loading={isUpdatingDeliveryStatus}
+                      onClick={() =>
+                        updateDeliveryStatus({
+                          id: delivery.id!,
+                          payload: {
+                            status: 'OUT_FOR_DELIVERY',
+                            latitude: riderPosition?.latitude,
+                            longitude: riderPosition?.longitude,
+                          },
+                        })
+                      }
+                    >
+                      Start trip
+                    </RiderBtn>
+                  )}
+                  <RiderBtn
+                    variant="success"
+                    icon={Check}
+                    onClick={onOpenDelivery}
+                  >
+                    Confirm delivery
+                  </RiderBtn>
+                </>
               )}
+
               <RiderBtn
                 variant="ghost"
                 icon={Flag}
@@ -504,10 +654,7 @@ function ActiveHeroCard({
             >
               Submit report
             </RiderBtn>
-            <RiderBtn
-              variant="ghost"
-              onClick={() => setIssueModal(false)}
-            >
+            <RiderBtn variant="ghost" onClick={() => setIssueModal(false)}>
               Cancel
             </RiderBtn>
           </div>
@@ -553,51 +700,63 @@ function AvailableList({
           const vendorName = deliveryVendorName(del);
           const earnings = deliveryEarnings(del);
           const destAddr = deliveryDestAddr(del);
-          const distance = deliveryDistance(del);
+          const restaurantNavUrl = getRestaurantNavigationUrl(del);
 
           return (
             <div
-              key={del.id}
+              key={del.id ?? del.orderId}
               className={`bg-white border transition-colors px-4 py-3 ${
                 disabled
                   ? 'border-zinc-200/50 opacity-60'
                   : 'border-zinc-200/70 hover:border-zinc-300'
               }`}
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-8 h-8 bg-amber-50 rounded-[3px] flex items-center justify-center shrink-0 mt-0.5">
                       <Store size={13} className="text-amber-500" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-zinc-800 truncate leading-snug">
-                        {vendorName}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
-                        {destAddr}
-                      </p>
-                      {distance !== '—' && (
-                        <p className="text-[11px] text-zinc-400 mt-0.5 tabular-nums">
-                          {distance}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-zinc-800 truncate leading-snug">
+                          {vendorName}
                         </p>
-                      )}
+                        <p className="text-sm font-semibold text-emerald-600 tabular-nums shrink-0 sm:hidden">
+                          {formatXAF(earnings)}
+                        </p>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
+                        Deliver to: {destAddr}
+                      </p>
+                      <DistanceMetricsPills delivery={del} />
                     </div>
                   </div>
                 </div>
-                <div className="text-right shrink-0">
+                <div className="hidden sm:block text-right shrink-0">
                   <p className="text-sm font-semibold text-emerald-600 tabular-nums">
                     {formatXAF(earnings)}
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {restaurantNavUrl && (
+                    <a
+                      href={restaurantNavUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1.5 text-xs font-medium text-zinc-600 bg-zinc-50 border border-zinc-200 rounded-[3px] hover:bg-zinc-100 inline-flex items-center gap-1"
+                    >
+                      <MapPin size={12} />
+                      Preview
+                    </a>
+                  )}
                   <RiderBtn
                     variant="primary"
                     size="sm"
                     icon={Check}
-                    onClick={() => acceptDelivery({ deliveryId: del.id! })}
+                    onClick={() => del.id && acceptDelivery({ deliveryId: del.id })}
                     loading={isAcceptingDelivery}
-                    disabled={disabled}
+                    disabled={disabled || !del.id}
                   >
                     Accept
                   </RiderBtn>
@@ -606,15 +765,16 @@ function AvailableList({
                     size="sm"
                     icon={X}
                     onClick={() =>
+                      del.id &&
                       declineDelivery({
-                        id: del.id!,
+                        id: del.id,
                         payload: {
-                          deliveryId: del.id!,
+                          deliveryId: del.id,
                           reason: 'Not available',
                         },
                       })
                     }
-                    disabled={disabled}
+                    disabled={disabled || !del.id}
                   >
                     Pass
                   </RiderBtn>
@@ -637,7 +797,7 @@ function DeliveryConfirmSheet({
 }: {
   delivery: DeliveryTask;
   onClose: () => void;
-  lastPosition: { latitude: number; longitude: number } | null;
+  lastPosition: GeoCoords | null;
 }) {
   const { confirmDeliveryAsync, isConfirmingDelivery } = useRiderMutation();
   const [otp, setOtp] = useState('');
@@ -663,14 +823,15 @@ function DeliveryConfirmSheet({
 
   const handleConfirm = async () => {
     if (!delivery.id) return;
+    const coords = await resolveFreshRiderCoords(lastPosition);
     await confirmDeliveryAsync({
       id: delivery.id,
       payload: {
         otp,
         note: note.trim() || undefined,
         photo: photo ?? undefined,
-        latitude: lastPosition?.latitude,
-        longitude: lastPosition?.longitude,
+        latitude: coords?.latitude,
+        longitude: coords?.longitude,
       },
     });
     onClose();
@@ -734,13 +895,16 @@ function DeliveryConfirmSheet({
             Photo (optional)
           </p>
           {photoPreview ? (
-            <div className="relative inline-block w-full">
-              <img
+            <div className="relative h-28 w-full overflow-hidden rounded-[3px] border border-zinc-200">
+              <Image
                 src={photoPreview}
                 alt="Delivery preview"
-                className="h-28 w-full object-cover rounded-[3px] border border-zinc-200"
+                fill
+                unoptimized
+                className="object-cover"
               />
               <button
+                type="button"
                 onClick={removePhoto}
                 className="absolute top-1.5 right-1.5 p-1 bg-black/50 rounded-full text-white hover:bg-black/70 transition-colors"
               >
@@ -749,6 +913,7 @@ function DeliveryConfirmSheet({
             </div>
           ) : (
             <button
+              type="button"
               onClick={() => fileRef.current?.click()}
               className="w-full h-16 border-2 border-dashed border-zinc-200 rounded-[3px] flex items-center justify-center gap-1.5 hover:border-zinc-300 hover:bg-zinc-50 transition-colors"
             >
@@ -777,8 +942,8 @@ function DeliveryConfirmSheet({
           />
           <span className="text-[11px] font-medium text-zinc-500">
             {gpsOk
-              ? `GPS locked (${lastPosition!.latitude.toFixed(4)}, ${lastPosition!.longitude.toFixed(4)})`
-              : 'GPS unavailable — position will not be sent'}
+              ? `GPS locked (${lastPosition.latitude.toFixed(4)}, ${lastPosition.longitude.toFixed(4)})`
+              : 'GPS will be requested upon confirmation'}
           </span>
         </div>
 

@@ -122,14 +122,15 @@ if (role === 'BUYER') {
   router.replace(addressData.length === 0 ? '/buyer/setup-address' : '/buyer/account');
 
 } else if (role === 'VENDOR') {
-  const vendorProfile = await queryClient.fetchQuery({
-    queryKey: ['vendor-profile'],
-    queryFn: vendorFetchEngine.getProfile,
-  });
-  if (vendorProfile.status === 'PENDING_APPROVAL') {
-    router.replace('/vendor/dashboard'); // gate inside (dashboard) layout shows pending screen
-  } else {
+  try {
+    await queryClient.fetchQuery({
+      queryKey: ['vendor-profile'],
+      queryFn: vendorFetchEngine.getProfile,
+    });
     router.replace('/vendor/dashboard');
+  } catch {
+    // 404 — vendor signed up via OTP/password but has not submitted business profile yet
+    router.replace('/vendor/complete-registration');
   }
 
 } else if (role === 'RIDER') {
@@ -144,8 +145,13 @@ if (role === 'BUYER') {
     // 404 — no profile submitted yet
     router.replace('/rider/complete-registration');
   }
-} else if (role === "ADMIN") {
-    router.replace('/admin/dashboard');
+} else if (
+  role === "ADMIN" ||
+  role === "OPERATIONS" ||
+  role === "SUPPORT_STAFF" ||
+  role === "FINANCE"
+) {
+  router.replace('/admin/dashboard');
 } else {
   router.replace(`/dashboard/${role?.toLowerCase() ?? ''}`);
 }
@@ -269,17 +275,20 @@ if (role === 'BUYER') {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await authFetchEngine.logoutUser();
-      await destroySessionAction();
+      try {
+        await authFetchEngine.logoutUser();
+      } catch (err) {
+        if (dev) console.warn("[logout] backend call failed, clearing session anyway", err);
+      } finally {
+        Cookies.remove("fb_session");
+        Cookies.remove("fb_user_role");
+        await destroySessionAction();
+      }
     },
-    onSuccess: () => {
-      toast.success("Logged out successfully", { duration: 3000 });
+    onSettled: () => {
       queryClient.clear();
+      toast.success("Logged out successfully", { duration: 3000 });
       router.replace("/logout-success");
-    },
-    onError: () => {
-      if (dev) console.error("[logout] failed, forcing session destroy");
-      destroySessionAction().then(() => router.replace("/auth/buyer/login"));
     },
   });
 
@@ -287,21 +296,21 @@ if (role === 'BUYER') {
     mutationFn: async () => {
       try {
         await authFetchEngine.logoutAllDevices();
+      } catch (err) {
+        if (dev) console.warn("[logoutAllDevices] backend call failed, clearing session anyway", err);
       } finally {
+        Cookies.remove("fb_session");
+        Cookies.remove("fb_user_role");
         await destroySessionAction();
       }
     },
-    onSuccess: () => {
+    onSettled: () => {
+      queryClient.clear();
       toast.success("Signed out from all devices", {
         description: "All active sessions have been terminated.",
         duration: 4000,
       });
-      queryClient.clear();
       router.replace("/logout-success");
-    },
-    onError: () => {
-      if (dev) console.error("[logoutAllDevices] failed, forcing session destroy");
-      destroySessionAction().then(() => router.replace("/auth/buyer/login"));
     },
   });
 

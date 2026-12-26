@@ -7,15 +7,20 @@ const ROLE_DASHBOARDS: Record<string, string> = {
   VENDOR: '/vendor/dashboard',
   RIDER:  '/rider/dashboard',
   ADMIN:  '/admin/dashboard',
+  OPERATIONS: '/admin/dashboard',
+  SUPPORT_STAFF: '/admin/dashboard',
+  FINANCE: '/admin/dashboard',
   BUYER:  '/buyer/account',
 };
 
+const ADMIN_STAFF_ROLES = new Set(['ADMIN', 'OPERATIONS', 'SUPPORT_STAFF', 'FINANCE']);
+
 // ── Route ownership ───────────────────────────────────────────────────────────
 // Which role exclusively owns each path prefix
-const ROLE_ROUTES: { prefix: string; role: string }[] = [
+const ROLE_ROUTES: { prefix: string; role: string; allowedRoles?: Set<string> }[] = [
   { prefix: '/vendor', role: 'VENDOR' },
   { prefix: '/rider',  role: 'RIDER'  },
-  { prefix: '/admin',  role: 'ADMIN'  },
+  { prefix: '/admin',  role: 'ADMIN', allowedRoles: ADMIN_STAFF_ROLES },
 ];
 
 // Auth pages — always public, never redirect even if logged in
@@ -24,7 +29,7 @@ const AUTH_PREFIXES = [
 ];
 
 // (main) browsing pages — buyers can access freely, others get redirected to their dashboard
-const MAIN_PREFIXES = ['/', '/menu', '/restaurant', '/search', '/cart', '/checkout'];
+const MAIN_PREFIXES = ['/', '/meals', '/restaurants', '/restaurant', '/search', '/cart', '/checkout', '/orders'];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -46,12 +51,12 @@ export function proxy(request: NextRequest) {
 
   // ── 2. OTP signup guard ───────────────────────────────────────────────────
   if (
-    pathname.startsWith('/buyer/signup') &&
+    (pathname.startsWith('/auth/buyer/signup') || pathname.startsWith('/buyer/signup')) &&
     request.nextUrl.searchParams.get('step') === 'complete'
   ) {
     const otpVerified = request.cookies.get('fb_otp_verified')?.value;
     if (!otpVerified) {
-      return NextResponse.redirect(new URL('/buyer/signup', request.url));
+      return NextResponse.redirect(new URL('/auth/buyer/signup', request.url));
     }
   }
 
@@ -65,7 +70,10 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
     // Wrong role → redirect to their actual dashboard
-    if (userRole !== ownedRoute.role) {
+    const isAllowedRole = ownedRoute.allowedRoles
+      ? Boolean(userRole && ownedRoute.allowedRoles.has(userRole))
+      : userRole === ownedRoute.role;
+    if (!isAllowedRole) {
       const destination = userRole && ROLE_DASHBOARDS[userRole]
         ? ROLE_DASHBOARDS[userRole]
         : '/';
@@ -74,10 +82,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ── 4. /buyer/account/* — authenticated BUYER only ───────────────────────
-  if (pathname.startsWith('/buyer/account') || pathname.startsWith('/buyer/setup-address')) {
+  // ── 4. /buyer/account/* & /checkout — authenticated BUYER only ────────────
+  if (
+    pathname.startsWith('/buyer/account') ||
+    pathname.startsWith('/buyer/setup-address') ||
+    pathname.startsWith('/checkout')
+  ) {
     if (!sessionToken) {
-      const loginUrl = new URL('/buyer/login', request.url);
+      const loginUrl = new URL('/auth/buyer/login', request.url);
       loginUrl.searchParams.set('next', pathname);
       return NextResponse.redirect(loginUrl);
     }

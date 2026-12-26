@@ -1,46 +1,84 @@
 'use client';
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend, BarChart, Bar
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+  BarChart,
+  Bar,
 } from 'recharts';
-import { DollarSign, ShoppingBag, Star, TrendingUp, Users, Calendar, Filter, Loader2 } from 'lucide-react';
+import {
+  DollarSign,
+  ShoppingBag,
+  TrendingUp,
+  Loader2,
+  Percent,
+  Wallet,
+  UtensilsCrossed,
+} from 'lucide-react';
+import { useAnalyticsQuery } from '@/features/vendor/hooks/useAnalyticsQuery';
 import { useOrderHistoryQuery } from '@/features/vendor/hooks/useOrdersQuery';
 import { useCategoriesQuery } from '@/features/vendor/hooks/useMenuQuery';
-import { Order } from '@/features/vendor/types/orders.types';
-import { MenuCategory, MenuItem } from '@/features/vendor/types/menu.types';
 import { format, subDays } from 'date-fns';
-import Image from 'next/image';
 
-type TimeRange = '7d' | '30d' | '90d';
+type AnalyticsPeriod = 'today' | 'allTime';
+type TrendRange = '7d' | '30d' | '90d';
 
-const StatCard = ({ icon: Icon, title, value, change, isLoading, color = 'bg-amber-500' }: {
-  icon: React.ElementType, title: string, value: string | number, change?: string, isLoading?: boolean, color?: string
+const StatCard = ({
+  icon: Icon,
+  title,
+  value,
+  subtitle,
+  isLoading,
+  color = 'bg-amber-500',
+}: {
+  icon: React.ElementType;
+  title: string;
+  value: string | number;
+  subtitle?: string;
+  isLoading?: boolean;
+  color?: string;
 }) => (
-  <div className="bg-white p-6 rounded-xl shadow-sm border border-stone-200/80">
+  <div className="bg-white p-5 rounded-xl shadow-sm border border-stone-200/80">
     <div className="flex justify-between items-start">
-      <div className={`p-3 rounded-lg ${color}`}>
-        <Icon size={20} className="text-white" />
+      <div className={`p-2.5 rounded-lg ${color}`}>
+        <Icon size={19} className="text-white" />
       </div>
-      {isLoading ? <Loader2 size={24} className="animate-spin text-stone-300" /> : (
-        change && <span className={`text-sm font-bold ${change.startsWith('+') ? 'text-green-500' : 'text-red-500'}`}>{change}</span>
-      )}
+      {isLoading && <Loader2 size={20} className="animate-spin text-stone-300" />}
     </div>
     <div className="mt-4">
-      <p className="text-3xl font-bold text-stone-800">{isLoading ? '...' : value}</p>
-      <h3 className="text-sm font-semibold text-stone-500 mt-1">{title}</h3>
+      <p className="text-2xl font-bold text-stone-800 tabular-nums">
+        {isLoading ? '...' : value}
+      </p>
+      <h3 className="text-sm font-semibold text-stone-600 mt-1">{title}</h3>
+      {subtitle && <p className="text-xs text-stone-400 mt-1">{subtitle}</p>}
     </div>
   </div>
 );
 
-const CHART_COLORS = ['#fb923c', '#a78bfa', '#4ade80', '#f472b6', '#38bdf8'];
+const CHART_COLORS = ['#10b981', '#f59e0b', '#6366f1', '#ec4899', '#0ea5e9'];
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface TooltipProps {
+  active?: boolean;
+  payload?: Array<{ value: number }>;
+  label?: string;
+}
+
+const CustomTooltip = ({ active, payload, label }: TooltipProps) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-white/80 backdrop-blur-sm p-3 rounded-lg shadow-lg border border-stone-200/80">
-        <p className="text-sm font-bold text-stone-700">{label}</p>
-        <p className="text-sm text-amber-600">Revenue: {payload[0].value.toLocaleString()} XAF</p>
+      <div className="bg-white/95 backdrop-blur-sm p-3 rounded-lg shadow-lg border border-stone-200/80">
+        <p className="text-xs font-bold text-stone-700">{label}</p>
+        <p className="text-xs font-semibold text-emerald-700 mt-0.5">
+          Net Earnings: {Number(payload[0].value).toLocaleString()} XAF
+        </p>
       </div>
     );
   }
@@ -48,140 +86,370 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function VendorAnalyticsPage() {
-  const [timeRange, setTimeRange] = useState<TimeRange>('30d');
+  const [period, setPeriod] = useState<AnalyticsPeriod>('allTime');
+  const [trendRange, setTrendRange] = useState<TrendRange>('30d');
+
+  const { analytics, isLoadingAnalytics } = useAnalyticsQuery();
   const { orderHistory, isLoadingHistory } = useOrderHistoryQuery();
-  const { categories, allItems, isLoadingCategories } = useCategoriesQuery();
-  const isLoading = isLoadingHistory || isLoadingCategories;
+  const { allItems, isLoadingCategories } = useCategoriesQuery();
 
-  const filteredData = useMemo(() => {
-    const days = { '7d': 7, '30d': 30, '90d': 90 }[timeRange];
+  const commissionRate = analytics?.commissionRate ?? 0.15;
+  const commissionPct = Math.round(commissionRate * 100);
+
+  const isToday = period === 'today';
+  const activeOrdersCount = isToday
+    ? (analytics?.todayOrdersCount ?? 0)
+    : (analytics?.totalOrdersCount ?? 0);
+  const activeGrossSales = isToday
+    ? (analytics?.todayGrossSales ?? 0)
+    : (analytics?.totalGrossSales ?? 0);
+  const activeCommission = isToday
+    ? (analytics?.todayPlatformCommission ?? 0)
+    : (analytics?.totalPlatformCommission ?? 0);
+  const activeNetEarnings = isToday
+    ? (analytics?.todayEarnings ?? 0)
+    : (analytics?.totalEarnings ?? 0);
+  const activeDishSales = useMemo(
+    () =>
+      (isToday ? analytics?.todayDishSales : analytics?.dishSales) ?? [],
+    [isToday, analytics],
+  );
+
+  const trendChartData = useMemo(() => {
+    const days = { '7d': 7, '30d': 30, '90d': 90 }[trendRange];
     const startDate = subDays(new Date(), days);
-    const relevantOrders = orderHistory.filter(o => new Date(o.createdAt) >= startDate && o.status === 'DELIVERED');
+    const relevantOrders = orderHistory.filter(
+      (o) => new Date(o.createdAt) >= startDate && o.status === 'DELIVERED',
+    );
 
-    const dailyRevenue: { [key: string]: number } = {};
+    const dailyNet: Record<string, number> = {};
     for (let i = 0; i < days; i++) {
-        const date = format(subDays(new Date(), i), 'MMM d');
-        dailyRevenue[date] = 0;
+      const date = format(subDays(new Date(), i), 'MMM d');
+      dailyNet[date] = 0;
     }
-    relevantOrders.forEach(order => {
+
+    relevantOrders.forEach((order) => {
       const date = format(new Date(order.createdAt), 'MMM d');
-      dailyRevenue[date] = (dailyRevenue[date] || 0) + Number(order.total || order.totalAmount || 0);
+      const foodSubtotal = Number(order.subtotal ?? order.total ?? 0);
+      const net = Math.round(foodSubtotal * (1 - commissionRate) * 100) / 100;
+      dailyNet[date] = (dailyNet[date] || 0) + net;
     });
 
-    const totalRevenue = relevantOrders.reduce((sum, o) => sum + Number(o.total || o.totalAmount || 0), 0);
-    const totalOrders = relevantOrders.length;
-    const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-    
-    const salesByCat = categories.map(cat => ({
-        name: cat.name,
-        revenue: relevantOrders.filter(o => (o.orderItems || o.items)?.some(oi => (oi as any).menuItem?.menuCategoryId === cat.id))
-                                .reduce((sum, o) => sum + Number(o.total || o.totalAmount || 0), 0),
-    })).filter(c => c.revenue > 0).sort((a,b) => b.revenue - a.revenue);
+    return Object.entries(dailyNet)
+      .map(([date, netEarnings]) => ({ date, netEarnings }))
+      .reverse();
+  }, [orderHistory, trendRange, commissionRate]);
 
-    const topItems = allItems.map(item => {
-        const ordersForItem = relevantOrders.flatMap(o => (o.orderItems || o.items)?.filter(oi => (oi as any).menuItemId === item.id) ?? []);
-        return {
-            name: item.name,
-            quantity: ordersForItem.reduce((sum, oi) => sum + oi.quantity, 0),
-            revenue: ordersForItem.reduce((sum, oi) => sum + Number((oi as any).totalPrice || 0), 0),
-        };
-    }).filter(i => i.quantity > 0).sort((a,b) => b.revenue - a.revenue).slice(0, 5);
+  const topDishesChart = useMemo(
+    () =>
+      activeDishSales.slice(0, 5).map((d) => ({
+        name:
+          d.menuItemName.length > 16
+            ? `${d.menuItemName.slice(0, 15)}…`
+            : d.menuItemName,
+        netEarnings: d.netEarnings,
+      })),
+    [activeDishSales],
+  );
 
-    return {
-      chartData: Object.entries(dailyRevenue).map(([date, revenue]) => ({ date, revenue })).reverse(),
-      totalRevenue,
-      totalOrders,
-      avgOrderValue,
-      salesByCat,
-      topItems
-    };
-  }, [orderHistory, categories, allItems, timeRange]);
+  const isLoading = isLoadingAnalytics || isLoadingHistory || isLoadingCategories;
 
   return (
-    <div className="p-6 lg:p-8 bg-stone-50 min-h-full">
-      <header className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-8">
+    <div className="p-6 lg:p-8 bg-stone-50 min-h-full space-y-8">
+      {/* Header */}
+      <header className="flex flex-col md:flex-row justify-between md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-stone-800">Analytics</h1>
-          <p className="text-stone-500 mt-1">Your performance over the last {timeRange.replace('d','')} days.</p>
+          <h1 className="text-3xl font-bold text-stone-800">
+            Sales &amp; Net Earnings Analytics
+          </h1>
+          <p className="text-stone-500 mt-1 text-sm">
+            Real food sales excluding delivery/tax fees, with your {commissionPct}% platform commission deducted.
+          </p>
         </div>
-        <div className="flex items-center gap-1 bg-white rounded-lg p-1 border border-stone-200/80 shadow-sm">
-          {(['7d', '30d', '90d'] as TimeRange[]).map(range => (
-            <button key={range} onClick={() => setTimeRange(range)} className={`px-4 py-2 text-sm font-bold rounded-md transition-colors capitalize ${timeRange === range ? "bg-amber-500 text-white" : "text-stone-600 hover:bg-stone-100"}`}>
-              {range.replace('d', ' Days')}
-            </button>
-          ))}
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Period switch */}
+          <div className="flex items-center gap-1 bg-white rounded-lg p-1 border border-stone-200/80 shadow-sm">
+            {(
+              [
+                { key: 'today', label: 'Today' },
+                { key: 'allTime', label: 'All-Time' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                onClick={() => setPeriod(opt.key)}
+                className={`px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-md transition-colors ${
+                  period === opt.key
+                    ? 'bg-amber-500 text-white'
+                    : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <Link
+            href="/vendor/dashboard/earnings"
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wider bg-stone-900 hover:bg-stone-800 text-white rounded-lg transition-colors"
+          >
+            <Wallet size={14} />
+            Wallet ({Number(analytics?.wallet?.balance ?? 0).toLocaleString()} XAF)
+          </Link>
         </div>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        <StatCard icon={DollarSign} title="Total Revenue" value={`${filteredData.totalRevenue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} XAF`} isLoading={isLoading} color="bg-green-500" />
-        <StatCard icon={ShoppingBag} title="Total Orders" value={filteredData.totalOrders.toLocaleString()} isLoading={isLoading} color="bg-blue-500" />
-        <StatCard icon={TrendingUp} title="Avg. Order Value" value={`${filteredData.avgOrderValue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} XAF`} isLoading={isLoading} color="bg-orange-500" />
+      {/* Primary KPIs from GET /vendor/analytics */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <StatCard
+          icon={TrendingUp}
+          title={isToday ? "Today's Net Earnings" : 'Total Net Earnings'}
+          value={`${activeNetEarnings.toLocaleString()} XAF`}
+          subtitle="Net restaurant earnings credited to wallet"
+          isLoading={isLoadingAnalytics}
+          color="bg-emerald-600"
+        />
+        <StatCard
+          icon={DollarSign}
+          title={isToday ? "Today's Gross Food Sales" : 'Total Gross Food Sales'}
+          value={`${activeGrossSales.toLocaleString()} XAF`}
+          subtitle="Food subtotal (excludes delivery & taxes)"
+          isLoading={isLoadingAnalytics}
+          color="bg-amber-500"
+        />
+        <StatCard
+          icon={Percent}
+          title="Platform Commission"
+          value={`${activeCommission.toLocaleString()} XAF`}
+          subtitle={`${commissionPct}% commission rate`}
+          isLoading={isLoadingAnalytics}
+          color="bg-violet-600"
+        />
+        <StatCard
+          icon={ShoppingBag}
+          title={isToday ? "Today's Delivered Orders" : 'Delivered Orders'}
+          value={activeOrdersCount.toLocaleString()}
+          subtitle={`Wallet paid out: ${Number(analytics?.wallet?.totalPaidOut ?? 0).toLocaleString()} XAF`}
+          isLoading={isLoadingAnalytics}
+          color="bg-blue-600"
+        />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mt-8">
+      {/* Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        {/* Net Earnings Trend */}
         <div className="lg:col-span-3 bg-white p-6 rounded-xl shadow-sm border border-stone-200/80">
-          <h3 className="text-lg font-semibold text-stone-800 mb-4">Revenue Trend</h3>
-          <div className="h-80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <h3 className="text-base font-bold text-stone-800">
+              Daily Net Earnings Trend
+            </h3>
+            <div className="flex items-center gap-1 bg-stone-100 rounded-md p-0.5 self-start">
+              {(['7d', '30d', '90d'] as TrendRange[]).map((range) => (
+                <button
+                  key={range}
+                  onClick={() => setTrendRange(range)}
+                  className={`px-2.5 py-1 text-xs font-bold rounded transition-colors ${
+                    trendRange === range
+                      ? 'bg-white text-stone-900 shadow-xs'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  {range.replace('d', 'D')}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={filteredData.chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
-                <defs><linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3}/><stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/></linearGradient></defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false}/>
-                <XAxis dataKey="date" tick={{fontSize: 12}} stroke="#a8a29e" axisLine={false} tickLine={false} />
-                <YAxis tick={{fontSize: 12}} stroke="#a8a29e" axisLine={false} tickLine={false} tickFormatter={(val) => `${(val as number / 1000)}k`}/>
-                <Tooltip content={<CustomTooltip />}/>
-                <Area type="monotone" dataKey="revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#colorRevenue)" />
+              <AreaChart
+                data={trendChartData}
+                margin={{ top: 5, right: 20, left: -10, bottom: 5 }}
+              >
+                <defs>
+                  <linearGradient id="colorNetEarnings" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11 }}
+                  stroke="#a8a29e"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11 }}
+                  stroke="#a8a29e"
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(val) => `${(val as number) / 1000}k`}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="netEarnings"
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  fill="url(#colorNetEarnings)"
+                />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
+
+        {/* Top Dishes by Net Earnings */}
         <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-stone-200/80">
-          <h3 className="text-lg font-semibold text-stone-800 mb-4">Sales by Category</h3>
-           <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredData.salesByCat} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" horizontal={false}/>
-                  <XAxis type="number" tick={{fontSize: 12}} stroke="#a8a29e" axisLine={false} tickLine={false} tickFormatter={(val) => `${(val as number / 1000)}k`} />
-                  <YAxis type="category" dataKey="name" tick={{fontSize: 12}} stroke="#a8a29e" axisLine={false} tickLine={false} width={80} />
-                  <Tooltip cursor={{fill: '#f5f5f4'}}/>
-                  <Bar dataKey="revenue" radius={[0, 4, 4, 0]}>
-                      {filteredData.salesByCat.map((entry, index) => <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
+          <h3 className="text-base font-bold text-stone-800 mb-4">
+            Top Dishes by Net Earnings ({isToday ? 'Today' : 'All-Time'})
+          </h3>
+          {topDishesChart.length === 0 ? (
+            <div className="h-72 flex flex-col items-center justify-center text-stone-400 text-center px-4">
+              <UtensilsCrossed size={24} className="mb-2 opacity-50" />
+              <p className="text-sm font-medium text-stone-500">
+                No delivered dish sales for this period yet.
+              </p>
+            </div>
+          ) : (
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={topDishesChart}
+                  layout="vertical"
+                  margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" horizontal={false} />
+                  <XAxis
+                    type="number"
+                    tick={{ fontSize: 11 }}
+                    stroke="#a8a29e"
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(val) => `${(val as number) / 1000}k`}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    tick={{ fontSize: 11 }}
+                    stroke="#57534e"
+                    axisLine={false}
+                    tickLine={false}
+                    width={95}
+                  />
+                  <Tooltip cursor={{ fill: '#f5f5f4' }} />
+                  <Bar dataKey="netEarnings" radius={[0, 4, 4, 0]}>
+                    {topDishesChart.map((_, index) => (
+                      <Cell
+                        key={`dish-cell-${index}`}
+                        fill={CHART_COLORS[index % CHART_COLORS.length]}
+                      />
+                    ))}
                   </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-           </div>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
       </div>
-      
-      <div className="mt-8 bg-white p-6 rounded-xl shadow-sm border border-stone-200/80">
-          <h3 className="text-lg font-semibold text-stone-800 mb-4">Top Selling Items</h3>
-          <div className="space-y-3">
-              <div className="grid grid-cols-6 gap-4 text-xs font-bold uppercase text-stone-500 px-4">
-                  <span className="col-span-3">Item</span>
-                  <span className="text-right">Price</span>
-                  <span className="text-right">Quantity Sold</span>
-                  <span className="text-right">Total Revenue</span>
-              </div>
-              {isLoading ? <div className="h-40 flex items-center justify-center"><Loader2 size={24} className="animate-spin text-stone-300" /></div> : 
-              filteredData.topItems.map((item, index) => {
-                  const originalItem = allItems.find(i => i.name === item.name);
-                  return (
-                    <div key={index} className="grid grid-cols-6 gap-4 items-center bg-stone-50/70 p-4 rounded-lg">
-                        <div className="col-span-3 flex items-center gap-4">
-                           <div className="w-12 h-12 rounded-lg bg-stone-100 flex-shrink-0">
-                                {originalItem?.imageUrl && <Image src={originalItem.imageUrl} alt={item.name} width={48} height={48} className="rounded-lg object-cover" />}
-                           </div>
-                            <span className="font-semibold text-stone-700 truncate">{item.name}</span>
-                        </div>
-                        <p className="font-semibold text-stone-600 text-right">{originalItem ? `${Number(originalItem.price).toLocaleString()} XAF` : '-'}</p>
-                        <p className="font-semibold text-stone-600 text-right">{item.quantity}</p>
-                        <p className="font-bold text-stone-800 text-right">{item.revenue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} XAF</p>
-                    </div>
-                  )
-              })}
-          </div>
-      </div>
 
+      {/* Per-Dish Sales & Net Earnings Breakdown Table */}
+      <div className="bg-white p-6 rounded-xl shadow-sm border border-stone-200/80">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-bold text-stone-800">
+              Dish Sales Breakdown ({isToday ? 'Today' : 'All-Time'})
+            </h3>
+            <p className="text-xs text-stone-500 mt-0.5">
+              Quantity sold, gross food revenue, platform commission, and net restaurant earnings per menu item.
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-stone-500">
+            {activeDishSales.length} dish{activeDishSales.length !== 1 ? 'es' : ''}
+          </span>
+        </div>
+
+        {isLoading ? (
+          <div className="h-40 flex items-center justify-center">
+            <Loader2 size={24} className="animate-spin text-stone-300" />
+          </div>
+        ) : activeDishSales.length === 0 ? (
+          <div className="py-12 text-center text-sm text-stone-500">
+            No dish sales recorded for {isToday ? 'today' : 'your restaurant'} yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-stone-200 text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                <tr>
+                  <th className="py-3 px-3">Dish</th>
+                  <th className="py-3 px-3 text-right">Qty Sold</th>
+                  <th className="py-3 px-3 text-right">Gross Sales</th>
+                  <th className="py-3 px-3 text-right">
+                    Platform Fee ({commissionPct}%)
+                  </th>
+                  <th className="py-3 px-3 text-right">Net Earnings</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {activeDishSales.map((dish) => {
+                  const matchedItem = allItems.find(
+                    (i) => i.id === dish.menuItemId || i.name === dish.menuItemName,
+                  );
+                  return (
+                    <tr
+                      key={dish.menuItemId}
+                      className="hover:bg-stone-50/80 transition-colors"
+                    >
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-3">
+                          <div className="relative w-10 h-10 rounded-lg bg-stone-100 shrink-0 overflow-hidden flex items-center justify-center">
+                            {matchedItem?.imageUrl ? (
+                              <Image
+                                src={matchedItem.imageUrl}
+                                alt={dish.menuItemName}
+                                fill
+                                sizes="40px"
+                                unoptimized
+                                className="object-cover"
+                              />
+                            ) : (
+                              <UtensilsCrossed size={15} className="text-stone-400" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-stone-800 truncate">
+                              {dish.menuItemName}
+                            </p>
+                            {matchedItem && (
+                              <p className="text-xs text-stone-400">
+                                Unit price: {Number(matchedItem.price).toLocaleString()} XAF
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-right font-semibold text-stone-700 tabular-nums">
+                        {dish.quantitySold}
+                      </td>
+                      <td className="py-3 px-3 text-right font-medium text-stone-700 tabular-nums">
+                        {dish.grossSales.toLocaleString()} XAF
+                      </td>
+                      <td className="py-3 px-3 text-right font-medium text-amber-700 tabular-nums">
+                        -{dish.platformCommission.toLocaleString()} XAF
+                      </td>
+                      <td className="py-3 px-3 text-right font-bold text-emerald-700 tabular-nums">
+                        {dish.netEarnings.toLocaleString()} XAF
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

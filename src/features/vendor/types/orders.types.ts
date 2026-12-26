@@ -15,33 +15,66 @@ export type OrderStatus =
 
 export interface OrderItem {
   id: string;
-  name: string;
+  menuItemId: string;
+  menuItemName: string;
+  variantName?: string | null;
   quantity: number;
-  price: number | string;
-  imageUrl?: string | null;
+  unitPrice: number | string;    // e.g. "921.28"
+  totalPrice: number | string;   // e.g. "4606.4"
+  notes?: string;
+  menuItem?: {
+    id: string;
+    name: string;
+    price: number | string;
+    imageUrl?: string | null;
+    [key: string]: unknown;
+  };
+  menuItemVariant?: unknown;
 }
 
-export interface OrderCustomer {
-  id?: string;
-  name?: string;
-  phone?: string;
-  email?: string;
+export interface OrderDeliveryAddress {
+  id: string;
+  label?: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  region: string;
+  deliveryInstructions?: string;
+}
+
+export interface OrderBuyerProfile {
+  id: string;
+  userId: string;
+  user?: {
+    id: string;
+    firstName?: string;
+    lastName?: string;
+    phone?: string | null;
+    email?: string;
+    [key: string]: unknown;
+  };
 }
 
 export interface Order {
   id: string;
-  orderNumber?: string;
+  orderNumber: string;
   status: OrderStatus;
-  customer?: OrderCustomer;
-  // field name unconfirmed — console.log to verify when real order comes in
-  items?: OrderItem[];
-  orderItems?: OrderItem[];
-  totalAmount?: number | string;
-  total?: number | string;
+  vendorProfileId: string;
+  buyerProfileId?: string;
+  subtotal: number | string;
+  deliveryFee: number | string;
+  serviceFee: number | string;
+  taxes: number | string;
+  discount: number | string;
+  total: number | string;
+  specialInstructions?: string | null;
   estimatedPrepMin?: number | null;
-  note?: string | null;
+  cancellationReason?: string | null;
   createdAt: string;
   updatedAt?: string;
+  orderItems: OrderItem[];
+  buyerProfile?: OrderBuyerProfile;
+  deliveryAddress?: OrderDeliveryAddress;
 }
 
 // ── Payloads ───────────────────────────────────────────────────────────────

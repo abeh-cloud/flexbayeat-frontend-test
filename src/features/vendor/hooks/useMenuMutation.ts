@@ -134,7 +134,7 @@ export function useItemMutation() {
 
     updateItemStatus: updateStatusMutation.mutate,
     isUpdatingStatus: updateStatusMutation.isPending,
-    updatingStatusId: (updateStatusMutation.variables as any)?.id,
+    updatingStatusId: updateStatusMutation.variables?.id,
 
     deleteItem: deleteMutation.mutate,
     isDeletingItem: deleteMutation.isPending,

@@ -13,6 +13,7 @@ import {
   PayoutListResponse,
   ProcessPayoutPayload,
   ReconciliationResponse,
+  AdminPlatformRevenueResponse,
   PaymentMethod,
   EscrowStatus,
 } from '../types/payment.types';
@@ -143,6 +144,17 @@ export const paymentFetchEngine = {
     const res = await api.get<ReconciliationResponse>(API_ROUTES.payments.adminReconciliation, {
       params: { ...params, format: 'json' },
     });
+    return res.data;
+  },
+
+  getAdminPlatformRevenue: async (params?: {
+    startDate?: string;
+    endDate?: string;
+  }): Promise<AdminPlatformRevenueResponse> => {
+    const res = await api.get<AdminPlatformRevenueResponse>(
+      API_ROUTES.payments.adminPlatformRevenue,
+      { params },
+    );
     return res.data;
   },
 

@@ -7,7 +7,7 @@ import {
   LayoutGrid,
   Package,
   ShoppingBag,
-  // Wallet,
+  Wallet,
   Settings,
   BarChart3,
   Store,
@@ -19,6 +19,7 @@ const NAV_ITEMS = [
   { label: 'Orders', href: '/vendor/dashboard/orders', icon: ShoppingBag },
   { label: 'Menu', href: '/vendor/dashboard/menu', icon: Package },
   { label: 'Analytics', href: '/vendor/dashboard/analytic', icon: BarChart3 },
+  { label: 'Wallet & Payouts', href: '/vendor/dashboard/earnings', icon: Wallet },
   { label: 'Profile', href: '/vendor/dashboard/profile', icon: Settings },
 ];
 

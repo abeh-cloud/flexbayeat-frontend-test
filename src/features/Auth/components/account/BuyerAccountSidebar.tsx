@@ -7,7 +7,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useProfileQuery } from "@/features/Auth/hooks/useProfileQuery";
 import { useAuthMutation } from "@/features/Auth/hooks/useAuthMutation";
 import { useNotificationUnreadCount } from "@/features/Notification/hooks/useNotificationQueries";
-import { LogoutConfirmModal } from "./LogoutConfirmModal";
 import { ACCOUNT_NAV_ITEMS } from "./accountNav";
 
 function getInitials(firstName?: string, lastName?: string): string {
@@ -19,9 +18,8 @@ function getInitials(firstName?: string, lastName?: string): string {
 export function BuyerAccountSidebar() {
   const pathname = usePathname();
   const { user } = useProfileQuery();
-  const { logout, isLoggingOut, logoutAllDevices, isLoggingOutAll } = useAuthMutation();
+  const { logout, isLoggingOut } = useAuthMutation();
   const { data: unreadCount = 0 } = useNotificationUnreadCount();
-  const [showLogout, setShowLogout] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
 
@@ -87,11 +85,12 @@ export function BuyerAccountSidebar() {
 
       <div className="px-3 py-4 border-t border-zinc-100">
         <button
-          onClick={() => setShowLogout(true)}
-          className="flex items-center gap-3 px-3 py-2.5 w-full text-sm font-semibold text-zinc-500 hover:text-red-600 hover:bg-red-50 transition-colors duration-150"
+          onClick={() => logout()}
+          disabled={isLoggingOut}
+          className="flex items-center gap-3 px-3 py-2.5 w-full text-sm font-semibold text-zinc-500 hover:text-red-600 hover:bg-red-50 transition-colors duration-150 disabled:opacity-50"
         >
           <LogOut size={16} />
-          Logout
+          {isLoggingOut ? "Signing out…" : "Logout"}
         </button>
       </div>
     </>
@@ -152,15 +151,6 @@ export function BuyerAccountSidebar() {
           </>
         )}
       </AnimatePresence>
-
-      <LogoutConfirmModal
-        open={showLogout}
-        onCancel={() => setShowLogout(false)}
-        onConfirm={() => logout()}
-        onConfirmAll={() => logoutAllDevices()}
-        isLoading={isLoggingOut}
-        isLoadingAll={isLoggingOutAll}
-      />
     </>
   );
 }

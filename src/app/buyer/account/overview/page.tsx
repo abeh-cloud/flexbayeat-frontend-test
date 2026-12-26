@@ -4,7 +4,7 @@
 import React from 'react';
 import { useOrdersQuery } from '@/features/Buyer/hooks/useOrdersQuery';
 import { useAddressesQuery } from '@/features/Addresses/hooks/useAddressesQuery';
-import { ShoppingCart, Home, Store, ChevronRight } from 'lucide-react';
+import { Home, ShoppingCart, ChevronRight, Store } from 'lucide-react';
 import { Order } from '@/features/Buyer/types/order.types';
 import { format } from 'date-fns';
 import Link from 'next/link';
@@ -99,6 +99,7 @@ const OrderCard = ({ order }: { order: Order }) => {
           <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Vendor logo or placeholder */}
             {order.vendorProfile?.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={order.vendorProfile.logoUrl}
                 alt={order.vendorProfile.businessName}

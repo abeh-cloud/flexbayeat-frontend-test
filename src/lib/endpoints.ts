@@ -44,6 +44,10 @@ export const API_ROUTES = {
     updateOrderStatus: (id: string) => `/vendor/order/${id}/status`,
     // Analytics
     analytics: "/vendor/analytics",
+    // Wallet & Withdrawals
+    wallet: "/vendor/wallet",
+    payouts: "/vendor/payouts",
+    requestPayout: "/vendor/payouts/request",
   },
 
   rider: {
@@ -60,6 +64,7 @@ export const API_ROUTES = {
     reportIssue: (id: string) => `/rider/deliveries/${id}/issue`,
     earningsHistory: "/rider/earnings",
     earningsSummary: "/rider/earnings/summary",
+    wallet: "/rider/wallet",
     payouts: "/rider/payouts",
     requestPayout: "/rider/payouts/request",
     demandHeatmap: "/rider/demand-heatmap",
@@ -79,10 +84,13 @@ export const API_ROUTES = {
     checkout: "/buyer/checkout",
     guestCheckout: "/buyer/guest-checkout",
     orders: "/buyer/orders",
+    order: (id: string) => `/buyer/order/${id}`,
     reorder: (id: string) => `/buyer/order/${id}/reorder`,
     review: (id: string) => `/buyer/order/${id}/review`,
     receipt: (id: string) => `/buyer/order/${id}/receipt`,
     generateReceipt: (id: string) => `/buyer/order/${id}/generate-receipt`,
+    confirmDelivery: (id: string) => `/buyer/order/${id}/confirm-delivery`,
+    cancelOrder: (id: string) => `/buyer/order/${id}/cancel`,
   },
 
   disputes: {
@@ -90,8 +98,8 @@ export const API_ROUTES = {
     byId: (id: string) => `/disputes/${id}`,
     evidence: (id: string) => `/disputes/${id}/evidence`,
     messages: (id: string) => `/disputes/${id}/messages`,
-    resolve: (id: string) => `/disputes/${id}/resolve`,
     status: (id: string) => `/disputes/${id}/status`,
+    resolve: (id: string) => `/disputes/${id}/resolve`,
     confirmOrder: (orderId: string) => `/disputes/orders/${orderId}/confirm`,
   },
 
@@ -113,6 +121,16 @@ export const API_ROUTES = {
     approveVendor: (id: string) => `/user/admin/approve-vendor/${id}`,
     pendingRiders: "/user/admin/pending-riders",
     approveRider: (id: string) => `/user/admin/approve-rider/${id}`,
+    // Vendor & Rider full directory + document review
+    vendors: "/user/admin/vendors",
+    vendorDocuments: (vendorId: string) => `/user/admin/vendors/${vendorId}/documents`,
+    verifyVendorDocument: (vendorId: string, documentId: string) =>
+      `/user/admin/vendors/${vendorId}/documents/${documentId}/verify`,
+    riders: "/user/admin/riders",
+    riderDocuments: (riderId: string) => `/user/admin/riders/${riderId}/documents`,
+    // Full order oversight
+    orders: "/user/admin/orders",
+    orderById: (idOrNumber: string) => `/user/admin/orders/${idOrNumber}`,
     // Delivery / Rider management
     unassignedOrders: "/rider/admin/unassigned-orders",
     assignedOrders: "/rider/admin/assigned-orders",
@@ -129,6 +147,7 @@ export const API_ROUTES = {
     verify: (orderId: string) => `/payments/verify/${orderId}`,
     retry: (orderId: string) => `/payments/orders/${orderId}/retry`,
     cancel: (orderId: string) => `/payments/orders/${orderId}/cancel`,
+    cancelOrder: (orderId: string) => `/payments/orders/${orderId}/cancel`,
     confirmDelivery: (orderId: string) => `/payments/orders/${orderId}/confirm-delivery`,
     orderDetails: (orderId: string) => `/payments/order/${orderId}`,
 
@@ -140,6 +159,7 @@ export const API_ROUTES = {
     adminPayouts: "/payments/admin/payouts",
     adminProcessPayout: "/payments/admin/payouts/process",
     adminReconciliation: "/payments/admin/reconciliation",
+    adminPlatformRevenue: "/payments/admin/platform-revenue",
     adminResolvePayment: (paymentId: string) => `/payments/admin/payments/${paymentId}/resolve`,
   },
 

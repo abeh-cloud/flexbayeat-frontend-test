@@ -1,7 +1,7 @@
 // src/features/Rider/components/PendingApprovalScreen.tsx
 "use client";
 import React from "react";
-import { Clock, ShieldCheck, LogOut } from "lucide-react";
+import { Clock, LogOut } from "lucide-react";
 import { useAuthMutation } from "@/features/Auth/hooks/useAuthMutation";
 
 export function PendingApprovalScreen() {

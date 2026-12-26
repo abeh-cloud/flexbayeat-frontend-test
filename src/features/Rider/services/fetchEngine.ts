@@ -1,7 +1,6 @@
 // src/features/Rider/services/fetchEngine.ts
 import { api } from "@/lib/api";
 import { API_ROUTES } from "@/lib/endpoints";
-const dev = process.env.NODE_ENV === "development";
 import type {
   RiderProfile,
   RiderProfilePayload,
@@ -17,13 +16,28 @@ import type {
   DeliveryActionResponse,
   EarningsSummary,
   EarningsEntry,
+  RiderWalletSummary,
   Payout,
+  PayoutHistoryResponse,
   RequestPayoutPayload,
   ReportIssuePayload,
   HeatmapCell,
 } from "../types";
 
-// ── Multipart helper ────────────────────────────────────────────────────────
+const dev = process.env.NODE_ENV === "development";
+
+interface RawHeatmapCell {
+  latitude?: number;
+  lat?: number;
+  longitude?: number;
+  lng?: number;
+  orderCount?: number;
+  count?: number;
+  level?: number;
+  demandLevel?: number;
+}
+
+// ── Multipart helpers ───────────────────────────────────────────────────────
 /** Wraps payload in FormData when it contains a File, otherwise returns as-is. */
 function toFormData<T extends object>(payload: T): T | FormData {
   const hasFile = Object.values(payload).some((v) => v instanceof File);
@@ -33,6 +47,17 @@ function toFormData<T extends object>(payload: T): T | FormData {
     if (val != null) fd.append(key, val instanceof File ? val : String(val));
   }
   return fd as unknown as T;
+}
+
+/** Always builds multipart/form-data for endpoints using Multer FileFieldsInterceptor. */
+function buildMultipartFormData<T extends object>(payload: T): FormData {
+  const fd = new FormData();
+  for (const [key, val] of Object.entries(payload)) {
+    if (val !== undefined && val !== null) {
+      fd.append(key, val instanceof File ? val : String(val));
+    }
+  }
+  return fd;
 }
 
 export const riderFetchEngine = {
@@ -89,7 +114,10 @@ export const riderFetchEngine = {
   acceptDelivery: async (
     payload: AcceptDeliveryDto,
   ): Promise<DeliveryActionResponse> => {
-    const res = await api.post(API_ROUTES.rider.acceptDelivery, payload);
+    const res = await api.post<DeliveryActionResponse>(
+      API_ROUTES.rider.acceptDelivery,
+      payload,
+    );
     return res.data;
   },
 
@@ -97,7 +125,10 @@ export const riderFetchEngine = {
     id: string,
     payload: DeclineDeliveryDto,
   ): Promise<DeliveryActionResponse> => {
-    const res = await api.post(API_ROUTES.rider.declineDelivery(id), payload);
+    const res = await api.post<DeliveryActionResponse>(
+      API_ROUTES.rider.declineDelivery(id),
+      payload,
+    );
     return res.data;
   },
 
@@ -105,21 +136,21 @@ export const riderFetchEngine = {
     id: string,
     payload: UpdateDeliveryStatusDto,
   ): Promise<DeliveryActionResponse> => {
-    const res = await api.patch(
+    const res = await api.patch<DeliveryActionResponse>(
       API_ROUTES.rider.updateDeliveryStatus(id),
       payload,
     );
     return res.data;
   },
 
-  // ── Confirm Pickup ─────────────────────────────────────────────────
+  // ── Confirm Pickup (enforces 50m restaurant geofence via latitude/longitude) ──
   confirmPickup: async (
     id: string,
     payload: ConfirmPickupDto,
   ): Promise<DeliveryActionResponse> => {
-    const res = await api.post(
+    const res = await api.post<DeliveryActionResponse>(
       API_ROUTES.rider.confirmPickup(id),
-      toFormData(payload),
+      buildMultipartFormData(payload),
     );
     return res.data;
   },
@@ -129,36 +160,69 @@ export const riderFetchEngine = {
     id: string,
     payload: ConfirmDeliveryDto,
   ): Promise<DeliveryActionResponse> => {
-    const res = await api.post(
+    const res = await api.post<DeliveryActionResponse>(
       API_ROUTES.rider.confirmDelivery(id),
-      toFormData(payload),
+      buildMultipartFormData(payload),
     );
     return res.data;
   },
 
-  // ── Earnings ────────────────────────────────────────────────────────────────
+  // ── Earnings & Wallet ───────────────────────────────────────────────────────
   getEarningsHistory: async (): Promise<EarningsEntry[]> => {
     const res = await api.get(API_ROUTES.rider.earningsHistory);
-    // API returns { earnings: [], total, page, limit, totalPages, summary }
     const data = res.data as { earnings?: EarningsEntry[] };
     return Array.isArray(data?.earnings) ? data.earnings : [];
   },
 
   getEarningsSummary: async (): Promise<EarningsSummary | null> => {
     const res = await api.get(API_ROUTES.rider.earningsSummary);
-    // API returns { summary: { totalEarnings, availableBalance, ... } }
     const data = res.data as { summary?: EarningsSummary };
     return data?.summary ?? null;
   },
 
+  getWallet: async (): Promise<RiderWalletSummary> => {
+    const res = await api.get<RiderWalletSummary>(API_ROUTES.rider.wallet);
+    return res.data;
+  },
+
   // ── Payouts ─────────────────────────────────────────────────────────────────
-  getPayouts: async (): Promise<Payout[]> => {
-    const res = await api.get(API_ROUTES.rider.payouts);
-    return Array.isArray(res.data) ? res.data : [];
+  getPayouts: async (page = 1, limit = 20): Promise<Payout[]> => {
+    const res = await api.get<Payout[] | PayoutHistoryResponse>(
+      API_ROUTES.rider.payouts,
+      { params: { page, limit } },
+    );
+    if (Array.isArray(res.data)) return res.data;
+    return Array.isArray(res.data?.payouts) ? res.data.payouts : [];
+  },
+
+  getPayoutHistory: async (
+    page = 1,
+    limit = 20,
+  ): Promise<PayoutHistoryResponse> => {
+    const res = await api.get<Payout[] | PayoutHistoryResponse>(
+      API_ROUTES.rider.payouts,
+      { params: { page, limit } },
+    );
+    if (Array.isArray(res.data)) {
+      return {
+        payouts: res.data,
+        total: res.data.length,
+        page,
+        limit,
+        totalPages: 1,
+      };
+    }
+    return {
+      payouts: Array.isArray(res.data?.payouts) ? res.data.payouts : [],
+      total: res.data?.total ?? 0,
+      page: res.data?.page ?? page,
+      limit: res.data?.limit ?? limit,
+      totalPages: res.data?.totalPages ?? 1,
+    };
   },
 
   requestPayout: async (payload: RequestPayoutPayload): Promise<Payout> => {
-    const res = await api.post(API_ROUTES.rider.requestPayout, payload);
+    const res = await api.post<Payout>(API_ROUTES.rider.requestPayout, payload);
     return res.data;
   },
 
@@ -178,19 +242,20 @@ export const riderFetchEngine = {
     radiusKm?: number;
     gridResolution?: number;
   }): Promise<HeatmapCell[]> => {
-    const res = await api.get<HeatmapCell[]>(API_ROUTES.rider.demandHeatmap, {
-      params,
-    });
-    if (dev)
+    const res = await api.get<RawHeatmapCell[] | RawHeatmapCell>(
+      API_ROUTES.rider.demandHeatmap,
+      { params },
+    );
+    if (dev) {
       console.log(
         "[DemandHeatmap] raw response:",
         JSON.stringify(res.data, null, 2),
       );
+    }
     if (!res.data) return [];
     const raw = Array.isArray(res.data) ? res.data : [res.data];
-    // Normalise: API returns latitude/longitude, orderCount, level, radiusMeters
     return raw
-      .map((c: any) => ({
+      .map((c) => ({
         lat: Number(c.latitude ?? c.lat ?? 0),
         lng: Number(c.longitude ?? c.lng ?? 0),
         count: Number(c.orderCount ?? c.count ?? 0),

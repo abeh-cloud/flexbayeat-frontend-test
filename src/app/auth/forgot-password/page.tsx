@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
                 Forgot password
               </h1>
               <p className="text-sm text-zinc-500 font-medium">
-                Enter your phone or email and we'll send you a reset link.
+                Enter your phone or email and we&apos;ll send you a reset link.
               </p>
             </div>
 
@@ -100,7 +100,7 @@ export default function ForgotPasswordPage() {
             {/* Didn't receive */}
             <div className="space-y-2 pt-1">
               <p className="text-xs text-zinc-400 font-medium">
-                Didn't receive it?
+                Didn&apos;t receive it?
               </p>
               <button
                 type="button"
